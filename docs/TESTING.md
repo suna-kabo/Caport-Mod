@@ -245,3 +245,32 @@ Validated on 2026-10-21:
 - This change extends decoration targeting to sign blocks; it adds no command
   sequence or movement behavior. Fabric startup is checked by the release
   workflow. No Fabric gameplay or live Hypixel testing is claimed.
+
+## caport 1.3.0 checks
+
+Validated on 2026-10-25:
+
+- Local Forge build: **148 tests passed**, no failures, errors, or skips (137
+  shared core tests and 11 Forge configuration tests).
+- Local Fabric build: **142 tests passed**, no failures, errors, or skips (the
+  same core tests and 5 Fabric configuration tests).
+- New regressions cover four inverted-stair orientations above a slab, combined
+  X/Z clearance offsets, genuine insufficient headroom, negative coordinates,
+  arbitrary selection-only blocks, sign attachments with ground below, raw
+  fallbacks at range/chunk/height boundaries, removed targets, rounded surface
+  fallbacks, and preservation of strict pressure-plate search validation.
+- Configuration tests verify the four-tick default, a one-time 20-to-4 upgrade,
+  preservation of custom cooldowns and mode, and later edits back to 20. Delivery
+  tests verify the shared four-tick block/plate cooldown and one-command delivery.
+- A real local Forge world verified all four inverted sandstone-stair directions
+  above a bottom slab, with an offset standing position when the center did not
+  fit. A single normal `/tp` delivered by caport placed the player at
+  `(-1847.8001,100.5,1320.5)`, where they remained standing for 30 ticks.
+- Native targeting, preparation, and revalidation also passed for raw requests
+  inside an obstructed slab, a sign-covered wall with a floor below the sign, and
+  a selection-only stone button. A blocked plate remained invalid for Z search.
+  The temporary harness stayed outside the source/build output directories and
+  is not packaged in release JARs.
+- H automatically prefers a usable surface and falls back to raw coordinates;
+  no key or target-mode toggle was added. No Fabric gameplay or live Hypixel
+  testing is claimed. The release workflow separately checks Fabric startup.

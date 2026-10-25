@@ -22,7 +22,11 @@ public final class FabricConfiguration {
         plateRange = number("pressurePlateRange",64,1,64,false);
         coneHalfAngle = number("pressurePlateConeHalfAngle",30,1,89,false);
         precision = (int)number("coordinatePrecision",5,0,8,true);
-        cooldownTicks = (int)number("directCommandCooldownTicks",20,0,1200,true);
+        cooldownTicks = (int)number("directCommandCooldownTicks",CommandDelivery.DEFAULT_COOLDOWN_TICKS,0,1200,true);
+        if(number("cooldownDefaultsVersion",0,0,Integer.MAX_VALUE,true)<1) {
+            if(cooldownTicks==20)cooldownTicks=CommandDelivery.DEFAULT_COOLDOWN_TICKS;
+            properties.setProperty("cooldownDefaultsVersion","1");
+        }
         integerOnly = flag("integerCoordinates",false); feedback = flag("feedbackMessages",true);
         directAuthorized = flag("directAuthorized",false);
         hypixelRiskAcknowledged = flag("hypixelDirectRiskAcknowledged",false);

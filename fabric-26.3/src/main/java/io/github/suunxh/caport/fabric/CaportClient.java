@@ -24,7 +24,7 @@ public final class CaportClient implements ClientModInitializer {
     private final PressGate gate=new PressGate();
     private final PressurePlateIndex index=new PressurePlateIndex();
     private final CommandDelivery delivery=new CommandDelivery();
-    private final TeleportCommandFormatter formatter=new TeleportCommandFormatter();
+    private final TeleportPreparation preparation=new TeleportPreparation();
     private final WorldJoinNotice joinNotice=new WorldJoinNotice();
     private ClientLevel previousWorld,searchWorld;
     private net.minecraft.client.player.LocalPlayer searchPlayer;
@@ -51,11 +51,11 @@ public final class CaportClient implements ClientModInitializer {
             .then(literal("direct").executes(c->direct(c.getSource(),false,false))
                 .then(literal("authorized").executes(c->direct(c.getSource(),true,false)))
                 .then(literal("hypixel-risk").executes(c->direct(c.getSource(),true,true))))));
-        org.slf4j.LoggerFactory.getLogger("caport").info("caport 1.2.2 Fabric 26.3 initialized");
+        org.slf4j.LoggerFactory.getLogger("caport").info("caport 1.3.0 Fabric 26.3 initialized");
     }
     private String address(Minecraft mc) { return mc.getConnection()==null || mc.getConnection().getServerData()==null ? "" : mc.getConnection().getServerData().ip; }
     private int status(FabricClientCommandSource source) {
-        commandMessage(source,"Mode: "+config.executionMode+". Hypixel risk opt-in: "+config.hypixelRiskAcknowledged+".");return 1;
+        commandMessage(source,"Mode: "+config.executionMode+". Shared cooldown: "+config.cooldownTicks+" ticks. Hypixel risk opt-in: "+config.hypixelRiskAcknowledged+".");return 1;
     }
     private int direct(FabricClientCommandSource source,boolean acknowledged,boolean risk) {
         Minecraft mc=source.getClient();String host=address(mc);boolean single=mc.hasSingleplayerServer();
@@ -140,12 +140,9 @@ public final class CaportClient implements ClientModInitializer {
     private void execute(Destination d,FabricWorldView view,DestinationValidator validator,Minecraft mc) {
         if(!validator.unchanged(view,d)) {message("Unsafe destination: the target changed.");return;}
         TeleportCommandFormatter.Formatted command;
-        try {command=formatter.format(config.commandTemplate,d,config.precision,config.integerOnly);}
+        try {command=preparation.prepare(view,validator,d,config.commandTemplate,config.precision,config.integerOnly);}
+        catch(TeleportPreparation.UnsafeCoordinatesException e) {message("Destination unavailable after rounding. Use decimal coordinates or more precision.");return;}
         catch(IllegalArgumentException e) {message("Invalid command configuration.");return;}
-        Vec3d p=command.coordinates;
-        if(!validator.acceptsCoordinates(view,d,p)) {
-            message("Unsafe destination after rounding. Use decimal coordinates or more precision.");return;
-        }
         boolean allowed=ExecutionPolicy.directAllowed(config.directAuthorized,mc.hasSingleplayerServer(),address(mc),config.directAllowedServers,config.hypixelRiskAcknowledged);
         CommandDelivery.Outcome outcome=delivery.deliver(config.executionMode,allowed,command.command,ticks,config.cooldownTicks,new CommandDelivery.Sink() {
             @Override public void prepare(String text) {mc.gui.setScreen(new ChatScreen(text,false));}

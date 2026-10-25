@@ -27,9 +27,11 @@ public class ModConfigurationTest {
         assertTrue(file.isFile()); assertEquals(ExecutionPolicy.Mode.MANUAL_CONFIRMATION, first.executionMode);
         assertFalse(first.directAuthorized); assertEquals(0, first.directAllowedServers.length);
         assertFalse(first.hypixelRiskAcknowledged);
+        assertEquals(4, first.cooldownTicks);
         assertEquals(64, first.plateRange, 0); assertEquals(100, first.targetRange, 0);
         ModConfiguration second = new ModConfiguration(); second.load(file);
         assertEquals(first.commandTemplate, second.commandTemplate); assertFalse(second.corrected);
+        assertEquals(4, second.cooldownTicks);
     }
     @Test public void invalidSettingsRestoreSafeDefaults() throws Exception {
         File file = new File(temp.getRoot(), "helper.cfg");
@@ -121,5 +123,36 @@ public class ModConfigurationTest {
         assertTrue(loaded.directAuthorized); assertTrue(loaded.hypixelRiskAcknowledged);
         assertArrayEquals(new String[] {"mc.hypixel.net"}, loaded.directAllowedServers);
         assertTrue(loaded.manualModeHintShown);
+    }
+    @Test public void legacyOneSecondCooldownMigratesOnceWithoutResettingMode() {
+        File file = new File(temp.getRoot(), "legacy.cfg");
+        Configuration old = new Configuration(file);
+        old.get("general", "directCommandCooldownTicks", 20.0).set(20.0);
+        old.get("execution", "mode", "").set("DIRECT_COMMAND");
+        old.save();
+        ModConfiguration upgraded = new ModConfiguration(); upgraded.load(file);
+        assertEquals(4, upgraded.cooldownTicks); assertEquals(ExecutionPolicy.Mode.DIRECT_COMMAND, upgraded.executionMode);
+        Configuration edited = new Configuration(file); edited.load();
+        edited.get("general", "directCommandCooldownTicks", 4.0).set(20.0); edited.save();
+        ModConfiguration reloaded = new ModConfiguration(); reloaded.load(file);
+        assertEquals(20, reloaded.cooldownTicks);
+    }
+    @Test public void customCooldownsSurviveUpgradeAndReload() {
+        for (int ticks : new int[] {0, 7, 40}) {
+            File file = new File(temp.getRoot(), "custom-" + ticks + ".cfg");
+            Configuration old = new Configuration(file);
+            old.get("general", "directCommandCooldownTicks", 20.0).set((double)ticks); old.save();
+            ModConfiguration upgraded = new ModConfiguration(); upgraded.load(file); assertEquals(ticks, upgraded.cooldownTicks);
+            ModConfiguration reloaded = new ModConfiguration(); reloaded.load(file); assertEquals(ticks, reloaded.cooldownTicks);
+        }
+    }
+    @Test public void invalidCooldownUsesTheNewDefaultAndPersists() {
+        File file = new File(temp.getRoot(), "invalid-cooldown.cfg");
+        Configuration old = new Configuration(file);
+        old.get("general", "directCommandCooldownTicks", 20.0).set(-5.0); old.save();
+        ModConfiguration upgraded = new ModConfiguration(); upgraded.load(file);
+        assertTrue(upgraded.corrected); assertEquals(4, upgraded.cooldownTicks);
+        ModConfiguration reloaded = new ModConfiguration(); reloaded.load(file);
+        assertFalse(reloaded.corrected); assertEquals(4, reloaded.cooldownTicks);
     }
 }

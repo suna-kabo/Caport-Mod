@@ -9,6 +9,7 @@ public class FabricConfigurationTest {
     @Test public void persistedModesHostsAndHintSurviveRestart() {
         Path file=temp.getRoot().toPath().resolve("caport.properties");
         FabricConfiguration first=new FabricConfiguration(file);
+        assertEquals(4,first.cooldownTicks);
         assertEquals(ExecutionPolicy.DEFAULT_MODE,first.executionMode);assertFalse(first.directAuthorized);
         assertFalse(first.enableDirect(false,"mc.hypixel.net",true,false));
         assertTrue(first.enableDirect(false,"mc.hypixel.net",true,true));
@@ -27,5 +28,27 @@ public class FabricConfigurationTest {
         assertEquals(64,c.plateRange,0);assertEquals(5,c.precision);assertEquals("/tp {x} {y} {z}",c.commandTemplate);
         assertEquals(ExecutionPolicy.DEFAULT_MODE,c.executionMode);
         FabricConfiguration restarted=new FabricConfiguration(file);assertEquals(64,restarted.plateRange,0);
+    }
+    @Test public void legacyOneSecondCooldownMigratesOnlyOnce() throws Exception {
+        Path file=temp.getRoot().toPath().resolve("legacy.properties");
+        Files.writeString(file,"directCommandCooldownTicks=20\nmode=DIRECT_COMMAND\n");
+        FabricConfiguration upgraded=new FabricConfiguration(file);
+        assertEquals(4,upgraded.cooldownTicks);assertEquals(ExecutionPolicy.Mode.DIRECT_COMMAND,upgraded.executionMode);
+        upgraded.cooldownTicks=20;upgraded.save();
+        assertEquals(20,new FabricConfiguration(file).cooldownTicks);
+    }
+    @Test public void customCooldownsSurviveUpgradeAndReload() throws Exception {
+        for(int ticks:new int[]{0,7,40}) {
+            Path file=temp.getRoot().toPath().resolve("custom-"+ticks+".properties");
+            Files.writeString(file,"directCommandCooldownTicks="+ticks+"\n");
+            assertEquals(ticks,new FabricConfiguration(file).cooldownTicks);
+            assertEquals(ticks,new FabricConfiguration(file).cooldownTicks);
+        }
+    }
+    @Test public void invalidCooldownUsesTheNewDefaultAndPersists() throws Exception {
+        Path file=temp.getRoot().toPath().resolve("invalid.properties");
+        Files.writeString(file,"directCommandCooldownTicks=-5\n");
+        assertEquals(4,new FabricConfiguration(file).cooldownTicks);
+        assertEquals(4,new FabricConfiguration(file).cooldownTicks);
     }
 }

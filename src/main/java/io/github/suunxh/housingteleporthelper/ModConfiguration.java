@@ -1,6 +1,7 @@
 package io.github.suunxh.housingteleporthelper;
 
 import io.github.suunxh.housingteleporthelper.core.ExecutionPolicy;
+import io.github.suunxh.housingteleporthelper.core.CommandDelivery;
 import io.github.suunxh.housingteleporthelper.core.TeleportCommandFormatter;
 import net.minecraftforge.common.config.Configuration;
 import net.minecraftforge.common.config.Property;
@@ -26,7 +27,16 @@ public final class ModConfiguration {
         plateRange = bounded(config, "pressurePlateRange", 64, 1, 64, "Maximum three-dimensional search distance (hard cap 64).");
         coneHalfAngle = bounded(config, "pressurePlateConeHalfAngle", 30, 1, 89, "Horizontal cone half-angle in degrees; never includes blocks behind you.");
         precision = (int) bounded(config, "coordinatePrecision", 5, 0, 8, "Decimal places, 0 through 8. Rounded destinations are revalidated.");
-        cooldownTicks = (int) bounded(config, "directCommandCooldownTicks", 20, 0, 1200, "Optional cooldown for authorized direct testing only (20 ticks = 1 second).");
+        cooldownTicks = (int) bounded(config, "directCommandCooldownTicks", CommandDelivery.DEFAULT_COOLDOWN_TICKS, 0, 1200,
+                "Shared block/plate direct-command cooldown; 4 ticks = about 0.2 seconds.");
+        Property cooldownVersion = config.get("general", "cooldownDefaultsVersion", 0, "Internal cooldown-default migration version.");
+        if (cooldownVersion.getInt() < 1) {
+            if (cooldownTicks == 20) {
+                cooldownTicks = CommandDelivery.DEFAULT_COOLDOWN_TICKS;
+                config.get("general", "directCommandCooldownTicks", (double)cooldownTicks).set((double)cooldownTicks);
+            }
+            cooldownVersion.set(1);
+        }
         integerOnly = config.get("general", "integerCoordinates", false, "Floor coordinates to integers; fractional surfaces may be rejected as unsafe.").getBoolean();
         feedback = config.get("general", "feedbackMessages", true, "Show concise action feedback.").getBoolean();
         manualModeHintShown = config.get("general", "manualModeHintShown", false,

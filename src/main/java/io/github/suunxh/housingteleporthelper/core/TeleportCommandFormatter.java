@@ -24,12 +24,15 @@ public final class TeleportCommandFormatter {
         return format(template, destination, precision, precision, integerOnly);
     }
     public Formatted format(String template, Destination destination, int precision, boolean integerOnly) {
+        if (precision < 0 || precision > 8) throw new IllegalArgumentException("Invalid command configuration");
         // Keep exact fractional standing heights (notably 1/64-block lily pads).
         // Horizontal precision and the explicit integer-only setting are retained.
         int yPrecision = precision;
         if (destination.kind == Destination.Kind.STANDING && Double.isFinite(destination.feet.y))
             yPrecision = Math.max(precision, Math.min(8, BigDecimal.valueOf(destination.feet.y).stripTrailingZeros().scale()));
-        return format(template, destination.feet, precision, yPrecision, integerOnly);
+        // Raw coordinates stay in the aimed cell even with decimal precision 0.
+        int horizontalPrecision = destination.kind == Destination.Kind.RAW ? Math.max(1, precision) : precision;
+        return format(template, destination.feet, horizontalPrecision, yPrecision, integerOnly);
     }
     private Formatted format(String template, Vec3d destination, int precision, int yPrecision, boolean integerOnly) {
         if (!validTemplate(template) || precision < 0 || precision > 8) throw new IllegalArgumentException("Invalid command configuration");

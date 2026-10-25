@@ -24,7 +24,7 @@ public final class CaportCommand extends CommandBase {
         Minecraft mc = Minecraft.getMinecraft();
         if (args.length == 0 || (args.length == 1 && args[0].equalsIgnoreCase("status"))) {
             message(sender, "Mode: " + config.executionMode.name()
-                    + ". /caport manual restores confirmation. Hypixel risk opt-in: " + config.hypixelRiskAcknowledged + ".");
+                    + ". Shared cooldown: " + config.cooldownTicks + " ticks. /caport manual restores confirmation. Hypixel risk opt-in: " + config.hypixelRiskAcknowledged + ".");
             return;
         }
         if (args.length == 1 && args[0].equalsIgnoreCase("manual")) {
@@ -58,7 +58,7 @@ public final class CaportCommand extends CommandBase {
         if (!config.enableDirectTesting(mc.isSingleplayer(), address, acknowledged || hypixelRisk, hypixelRisk)) {
             message(sender, "Direct mode unavailable on this server."); return;
         }
-        message(sender, "One-key direct commands enabled and saved for this server. G/H send once; cooldown applies. /caport manual turns this off.");
+        message(sender, "One-key direct commands enabled and saved for this server. Each press sends once; shared cooldown applies. /caport manual turns this off.");
     }
     private void message(ICommandSender sender, String text) {
         sender.addChatMessage(new ChatComponentText(ChatFeedback.PREFIX + text));
