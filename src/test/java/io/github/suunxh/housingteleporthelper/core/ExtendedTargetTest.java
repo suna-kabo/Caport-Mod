@@ -50,10 +50,11 @@ public class ExtendedTargetTest {
         Destination d=aim(world,new Vec3d(.5,64.5,.5),new Vec3d(0,0,1));
         assertNotNull(d); assertEquals(2,d.blockZ); assertEquals(63,d.blockY);
     }
-    @Test public void skippingDecorationStillStopsAtUnloadedChunk() {
+    @Test public void unloadedSpaceBehindDecorationFallsBackToTheKnownDecoration() {
         FakeWorld world=new FakeWorld().decoration(0,64,2).unload(0,1);
         BlockTargetService.Result r=new BlockTargetService().target(world,new Vec3d(.5,64.5,.5),new Vec3d(0,0,1),100,validator);
-        assertNull(r.destination); assertEquals(BlockTargetService.Failure.UNLOADED,r.failure);
+        assertNotNull(r.destination); assertEquals(Destination.Kind.RAW,r.destination.kind);
+        assertEquals(2,r.destination.blockZ); assertNull(r.failure);
     }
     @Test public void attachedLadderTargetsItsStandingEdgeRatherThanClimbingSpace() {
         FakeWorld world=new FakeWorld().solid(0,64,1).solid(0,65,1);
@@ -73,9 +74,9 @@ public class ExtendedTargetTest {
         assertNotNull(d); assertEquals(Destination.Kind.CLIMBABLE,d.kind); assertEquals(0,d.blockZ);
         assertTrue(validator.acceptsCoordinates(world,d,formatted(d)));
     }
-    @Test public void climbableStillRequiresClearBodySpace() {
+    @Test public void obstructedClimbableUsesRawFallback() {
         FakeWorld world=new FakeWorld().climbable(0,64,0,new Box(0,64,.9375,1,65,1)).solid(0,65,0);
-        assertNull(validator.targetBlock(world,0,64,0));
+        assertEquals(Destination.Kind.RAW,validator.targetBlock(world,0,64,0).kind);
     }
     @Test public void removedClimbableCannotBeSentAsAnOldDestination() {
         FakeWorld world=new FakeWorld().climbable(0,64,0,new Box(0,64,.9375,1,65,1));
@@ -104,7 +105,7 @@ public class ExtendedTargetTest {
         for(int x=-1;x<=1;x++)for(int y=63;y<=65;y++)world.solid(x,y,3);
         world.solid(0,64,6);
         Destination d=aim(world,new Vec3d(.5,64.5,.5),new Vec3d(0,0,1));
-        assertNotNull(d); assertEquals(Destination.Kind.EMBEDDED,d.kind);
+        assertNotNull(d); assertEquals(Destination.Kind.RAW,d.kind);
         assertEquals(.5,d.feet.x,0); assertEquals(64,d.feet.y,0); assertEquals(3.5,d.feet.z,0);
         assertFalse(validator.isSafeAt(world,d.feet));
         assertTrue(validator.unchanged(world,d)); assertTrue(validator.acceptsCoordinates(world,d,formatted(d)));
@@ -125,18 +126,18 @@ public class ExtendedTargetTest {
         assertFalse(validator.acceptsCoordinates(world,d,new Vec3d(1.5,64,.5)));
         assertFalse(validator.acceptsCoordinates(world,d,new Vec3d(.5,65,.5)));
     }
-    @Test public void blockedPlateNeverFallsBackToEmbeddedWallOrClimbableRules() {
+    @Test public void plateSearchStaysStrictWhileBlockTargetCanUseRawCoordinates() {
         FakeWorld world=new FakeWorld().plate(0,64,0).solid(0,65,0);
-        assertNull(validator.targetBlock(world,0,64,0));
+        assertEquals(Destination.Kind.RAW,validator.targetBlock(world,0,64,0).kind);
         assertNull(validator.standingOn(world,0,64,0,true));
     }
-    @Test public void obstructedPartialBlockDoesNotFallBackToEmbedding() {
+    @Test public void obstructedPartialBlockUsesRawFallback() {
         FakeWorld world=new FakeWorld().shape(0,64,0,new Box(0,64,0,1,64.5,1)).solid(0,65,0);
-        assertNull(validator.targetBlock(world,0,64,0));
+        assertEquals(Destination.Kind.RAW,validator.targetBlock(world,0,64,0).kind);
     }
-    @Test public void unloadedEmbeddedBodyStillRejected() {
-        FakeWorld world=new FakeWorld().solid(15,64,0).solid(15,65,0).unload(1,0);
-        Destination d=new Destination(15,64,0,false,new Vec3d(15.9,64,.5),Destination.Kind.EMBEDDED);
+    @Test public void unloadedRawTargetStillRejected() {
+        FakeWorld world=new FakeWorld().solid(15,64,0).solid(15,65,0).unload(0,0);
+        Destination d=new Destination(15,64,0,false,new Vec3d(15.9,64,.5),Destination.Kind.RAW);
         assertFalse(validator.acceptsCoordinates(world,d,d.feet));
     }
     @Test public void emptyVoxelNeverBecomesAnEmbeddedTarget() {

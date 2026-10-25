@@ -11,6 +11,7 @@ import net.minecraft.block.BlockDoor;
 import net.minecraft.block.BlockRailBase;
 import net.minecraft.block.BlockTorch;
 import net.minecraft.block.BlockSign;
+import net.minecraft.block.BlockWallSign;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.multiplayer.WorldClient;
@@ -86,6 +87,16 @@ public final class MinecraftWorldView implements WorldView {
         Block block = world.getBlockState(new BlockPos(x, y, z)).getBlock();
         return (block instanceof BlockBush && block != Blocks.waterlily)
                 || block instanceof BlockRailBase || block instanceof BlockTorch || block instanceof BlockSign;
+    }
+    @Override public boolean isTargetPresent(int x, int y, int z) {
+        return isGeometryLoaded(x, y, z) && !world.isAirBlock(new BlockPos(x, y, z));
+    }
+    @Override public Vec3d wallSignSupport(int x, int y, int z) {
+        if (!isGeometryLoaded(x, y, z)) return null;
+        IBlockState state = world.getBlockState(new BlockPos(x, y, z));
+        if (!(state.getBlock() instanceof BlockWallSign)) return null;
+        net.minecraft.util.EnumFacing face = state.getValue(BlockWallSign.FACING);
+        return new Vec3d(x - face.getFrontOffsetX(), y, z - face.getFrontOffsetZ());
     }
     @Override public List<Box> collisionBoxes(int x, int y, int z) {
         if (!isLoaded(x, y, z) || !neighborChunksLoaded(x, z)) return Collections.emptyList();

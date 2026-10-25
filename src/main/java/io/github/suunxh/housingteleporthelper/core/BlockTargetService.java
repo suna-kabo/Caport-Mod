@@ -20,9 +20,11 @@ public final class BlockTargetService {
         double stepY = dy == 0 ? Double.POSITIVE_INFINITY : Math.abs(1 / dy);
         double stepZ = dz == 0 ? Double.POSITIVE_INFINITY : Math.abs(1 / dz);
         double entered = 0;
+        Destination decorationFallback = null;
         while (entered <= range + 1e-9) {
-            if (y < world.minY() || y >= world.maxY()) return new Result(null, Failure.NO_TARGET);
-            if (!world.isGeometryLoaded(x, y, z)) return new Result(null, Failure.UNLOADED);
+            if (y < world.minY() || y >= world.maxY()) break;
+            if (!world.isGeometryLoaded(x, y, z))
+                return new Result(decorationFallback, decorationFallback == null ? Failure.UNLOADED : null);
             Vec3d hit = world.rayHit(x, y, z, eye, end);
             if (hit != null && eye.distanceSquared(hit) <= range * range + 1e-7) {
                 // Plants, rails, torches, and signs resolve to ground. Never pass
@@ -31,10 +33,24 @@ public final class BlockTargetService {
                     Destination destination = validator.targetBlock(world, x, y, z);
                     return new Result(destination, destination == null ? Failure.UNSAFE : null);
                 }
+                if (decorationFallback == null) decorationFallback = validator.rawTarget(world, x, y, z);
+                // A sign on a wall selects that wall even when there is also a
+                // floor below the sign. Its standing/raw fallback uses the same H.
+                Vec3d support = world.wallSignSupport(x, y, z);
+                if (support != null) {
+                    int ax = Vec3d.floor(support.x), ay = Vec3d.floor(support.y), az = Vec3d.floor(support.z);
+                    if (!world.isGeometryLoaded(ax, ay, az))
+                        return new Result(decorationFallback, decorationFallback == null ? Failure.UNLOADED : null);
+                    if (world.isTargetPresent(ax, ay, az)) {
+                        Destination destination = validator.targetBlock(world, ax, ay, az);
+                        return new Result(destination, destination == null ? Failure.UNSAFE : null);
+                    }
+                }
                 // Aiming at a decoration means its supporting ground,
                 // rather than a distant ground tile reached by a shallow ray.
                 for (int below = y - 1; below >= y - 2 && below >= world.minY(); below--) {
-                    if (!world.isGeometryLoaded(x, below, z)) return new Result(null, Failure.UNLOADED);
+                    if (!world.isGeometryLoaded(x, below, z))
+                        return new Result(decorationFallback, decorationFallback == null ? Failure.UNLOADED : null);
                     if (world.isTargetDecoration(x, below, z)) continue;
                     Destination ground = validator.standingOn(world, x, below, z, world.isPressurePlate(x, below, z));
                     if (ground != null) return new Result(ground, null);
@@ -46,7 +62,7 @@ public final class BlockTargetService {
             if (ty <= entered) { y += sy; ty += stepY; }
             if (tz <= entered) { z += sz; tz += stepZ; }
         }
-        return new Result(null, Failure.NO_TARGET);
+        return new Result(decorationFallback, decorationFallback == null ? Failure.NO_TARGET : null);
     }
     private static int sign(double n) { return n > 0 ? 1 : n < 0 ? -1 : 0; }
     private static double boundary(double value, int voxel, double direction) {

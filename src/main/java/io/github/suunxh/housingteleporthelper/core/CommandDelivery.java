@@ -2,6 +2,7 @@ package io.github.suunxh.housingteleporthelper.core;
 
 /** The only command delivery decision point; testable without a Minecraft client. */
 public final class CommandDelivery {
+    public static final int DEFAULT_COOLDOWN_TICKS = 4;
     public interface Sink {
         void prepare(String command);
         void send(String command);

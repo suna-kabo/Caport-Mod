@@ -8,7 +8,7 @@ import net.minecraft.client.multiplayer.ServerData;
 public final class CommandExecutionService {
     private final ModConfiguration config;
     private final ChatFeedback feedback;
-    private final TeleportCommandFormatter formatter = new TeleportCommandFormatter();
+    private final TeleportPreparation preparation = new TeleportPreparation();
     private final CommandDelivery delivery = new CommandDelivery();
     public CommandExecutionService(ModConfiguration config, ChatFeedback feedback) { this.config = config; this.feedback = feedback; }
     public void reset() { delivery.reset(); }
@@ -20,12 +20,11 @@ public final class CommandExecutionService {
             feedback.show("Unsafe destination: the target changed."); return;
         }
         TeleportCommandFormatter.Formatted command;
-        try { command = formatter.format(config.commandTemplate, destination, config.precision, config.integerOnly); }
-        catch (IllegalArgumentException e) { feedback.show("Invalid command configuration."); return; }
-        Vec3d coordinates = command.coordinates;
-        if (!validator.acceptsCoordinates(world, destination, coordinates)) {
-            feedback.show("Unsafe destination after coordinate rounding. Use decimal coordinates or more precision."); return;
+        try { command = preparation.prepare(world, validator, destination, config.commandTemplate, config.precision, config.integerOnly); }
+        catch (TeleportPreparation.UnsafeCoordinatesException e) {
+            feedback.show("Destination unavailable after coordinate rounding. Use decimal coordinates or more precision."); return;
         }
+        catch (IllegalArgumentException e) { feedback.show("Invalid command configuration."); return; }
         ServerData server = mc.getCurrentServerData();
         boolean allowed = ExecutionPolicy.directAllowed(config.directAuthorized, mc.isSingleplayer(),
                 server == null ? "" : server.serverIP, config.directAllowedServers, config.hypixelRiskAcknowledged);

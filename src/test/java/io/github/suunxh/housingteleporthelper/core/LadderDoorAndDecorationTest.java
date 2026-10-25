@@ -37,9 +37,9 @@ public class LadderDoorAndDecorationTest {
             }
         }
     }
-    @Test public void blockedLadderTopDoesNotFallBackToVinePosition() {
+    @Test public void blockedLadderTopUsesRawInsteadOfVinePosition() {
         FakeWorld world=ladder(new Box(0,64,.875,1,65,1)).solid(0,66,0);
-        assertNull(validator.targetBlock(world,0,64,0));
+        assertEquals(Destination.Kind.RAW,validator.targetBlock(world,0,64,0).kind);
     }
     @Test public void removedLadderInvalidatesItsStandingDestination() {
         FakeWorld world=ladder(new Box(0,64,.875,1,65,1));
@@ -67,16 +67,18 @@ public class LadderDoorAndDecorationTest {
             assertEquals(0,bottom.feet.distanceSquared(top.feet),0);
         }
     }
-    @Test public void doorTopStillRequiresHeadroom() {
+    @Test public void blockedDoorTopFallsBackToTheAimedDoorCell() {
         FakeWorld world=new FakeWorld().shape(0,64,0,new Box(0,64,0,.1875,65,1))
                 .shape(0,65,0,new Box(0,65,0,.1875,66,1)).solid(0,67,0);
         world.lowerDoors.add(world.key(0,64,0));
-        assertNull(validator.targetBlock(world,0,64,0));
+        Destination d=validator.targetBlock(world,0,64,0);accepted(world,d);
+        assertEquals(Destination.Kind.RAW,d.kind);assertEquals(64,d.feet.y,0);
     }
-    @Test public void missingUpperDoorDoesNotProduceAFloatingDestination() {
+    @Test public void missingUpperDoorFallsBackToTheExistingLowerDoorCell() {
         FakeWorld world=new FakeWorld().shape(0,64,0,new Box(0,64,0,.1875,65,1));
         world.lowerDoors.add(world.key(0,64,0));
-        assertNull(validator.targetBlock(world,0,64,0));
+        Destination d=validator.targetBlock(world,0,64,0);accepted(world,d);
+        assertEquals(Destination.Kind.RAW,d.kind);assertEquals(64,d.feet.y,0);
     }
     @Test public void removedUpperDoorInvalidatesDestinationSelectedFromLowerHalf() {
         FakeWorld world=new FakeWorld().shape(0,64,0,new Box(0,64,0,.1875,65,1))
@@ -97,9 +99,10 @@ public class LadderDoorAndDecorationTest {
         Destination d=aim(world,new Vec3d(.5,64.3,-3),new Vec3d(0,0,1));
         accepted(world,d); assertEquals(63,d.blockY); assertEquals(64,d.feet.y,0);
     }
-    @Test public void groundDecorationAboveUnsupportedAirDoesNotInventSupport() {
+    @Test public void unsupportedDecorationFallsBackWithoutInventingAStandingSurface() {
         FakeWorld world=new FakeWorld().decoration(0,64,0);
-        assertNull(aim(world,new Vec3d(.5,67,.5),new Vec3d(0,-1,0)));
+        Destination d=aim(world,new Vec3d(.5,67,.5),new Vec3d(0,-1,0));accepted(world,d);
+        assertEquals(Destination.Kind.RAW,d.kind);assertEquals(64,d.feet.y,0);
     }
     @Test public void standingSignUsesGroundBelowInsteadOfItsNonCollidingBoard() {
         FakeWorld world=new FakeWorld().solid(0,63,0).decoration(0,64,0);
@@ -130,8 +133,8 @@ public class LadderDoorAndDecorationTest {
         Destination d=aim(world,new Vec3d(.5,67,.5),new Vec3d(0,-1,0));
         accepted(world,d);assertEquals(Destination.Kind.COBWEB,d.kind);assertEquals(64,d.blockY);
     }
-    @Test public void cobwebDoesNotBypassSolidHeadroomChecks() {
-        FakeWorld world=web().solid(0,65,0);assertNull(validator.targetBlock(world,0,64,0));
+    @Test public void obstructedCobwebUsesRawFallback() {
+        FakeWorld world=web().solid(0,65,0);assertEquals(Destination.Kind.RAW,validator.targetBlock(world,0,64,0).kind);
     }
     @Test public void removedCobwebInvalidatesOldDestination() {
         FakeWorld world=web();Destination d=validator.targetBlock(world,0,64,0);accepted(world,d);

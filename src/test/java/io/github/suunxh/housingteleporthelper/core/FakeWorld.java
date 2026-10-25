@@ -11,6 +11,7 @@ class FakeWorld implements WorldView {
     final Set<String> cobwebs = new HashSet<String>();
     final Set<String> decorations = new HashSet<String>();
     final Map<String, List<Box>> selections = new HashMap<String, List<Box>>();
+    final Map<String, Vec3d> signSupports = new HashMap<String, Vec3d>();
     final Set<String> unloadedChunks = new HashSet<String>();
     int plateLookups, loadChecks;
     String key(int x, int y, int z) { return x + "," + y + "," + z; }
@@ -30,6 +31,12 @@ class FakeWorld implements WorldView {
     @Override public boolean isCobweb(int x, int y, int z) { return cobwebs.contains(key(x, y, z)); }
     @Override public boolean isClimbable(int x, int y, int z) { return climbables.contains(key(x, y, z)); }
     @Override public boolean isTargetDecoration(int x, int y, int z) { return decorations.contains(key(x, y, z)); }
+    @Override public boolean isTargetPresent(int x, int y, int z) {
+        String k = key(x, y, z);
+        return blocks.containsKey(k) || selections.containsKey(k) || plates.contains(k)
+                || climbables.contains(k) || cobwebs.contains(k) || decorations.contains(k);
+    }
+    @Override public Vec3d wallSignSupport(int x, int y, int z) { return signSupports.get(key(x, y, z)); }
     @Override public boolean isLoaded(int x, int y, int z) {
         loadChecks++; return y >= minY() && y < maxY() && !unloadedChunks.contains((x >> 4) + "," + (z >> 4));
     }

@@ -113,4 +113,16 @@ public class CommandAndKeybindTest {
         assertEquals(CommandDelivery.Outcome.SENT, delivery.deliver(ExecutionPolicy.Mode.DIRECT_COMMAND, true, "/tp 1 64 2", 31, 20, sink));
         assertEquals(3, sink.sent);
     }
+    @Test public void fourTickCooldownIsSharedAcrossBlockAndPlateCommands() {
+        RecordingSink sink = new RecordingSink(); CommandDelivery delivery = new CommandDelivery();
+        int cooldown = CommandDelivery.DEFAULT_COOLDOWN_TICKS;
+        assertEquals(4, cooldown);
+        assertEquals(CommandDelivery.Outcome.SENT, delivery.deliver(ExecutionPolicy.Mode.DIRECT_COMMAND,
+                true, "/tp 1.5 65 2.5", 10, cooldown, sink));
+        assertEquals(CommandDelivery.Outcome.COOLDOWN, delivery.deliver(ExecutionPolicy.Mode.DIRECT_COMMAND,
+                true, "/tp 3.5 64 4.5", 13, cooldown, sink));
+        assertEquals(CommandDelivery.Outcome.SENT, delivery.deliver(ExecutionPolicy.Mode.DIRECT_COMMAND,
+                true, "/tp 3.5 64 4.5", 14, cooldown, sink));
+        assertEquals(2, sink.sent); assertEquals(0, sink.prepared);
+    }
 }

@@ -65,6 +65,16 @@ public final class FabricWorldView implements WorldView {
             || block==Blocks.REDSTONE_TORCH || block==Blocks.REDSTONE_WALL_TORCH
             || block==Blocks.SOUL_TORCH || block==Blocks.SOUL_WALL_TORCH || block instanceof SignBlock;
     }
+    @Override public boolean isTargetPresent(int x,int y,int z) {
+        return isGeometryLoaded(x,y,z) && !world.getBlockState(new BlockPos(x,y,z)).isAir();
+    }
+    @Override public Vec3d wallSignSupport(int x,int y,int z) {
+        if(!isGeometryLoaded(x,y,z))return null;
+        BlockState state=world.getBlockState(new BlockPos(x,y,z));
+        if(!(state.getBlock() instanceof WallSignBlock))return null;
+        net.minecraft.core.Direction face=state.getValue(WallSignBlock.FACING);
+        return new Vec3d(x-face.getStepX(),y,z-face.getStepZ());
+    }
     @Override public List<Box> collisionBoxes(int x,int y,int z) {
         if(!isGeometryLoaded(x,y,z))return Collections.emptyList();
         BlockPos pos=new BlockPos(x,y,z);List<Box> result=new ArrayList<>();

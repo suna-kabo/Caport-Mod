@@ -15,6 +15,12 @@ public interface WorldView {
     default boolean isLowerDoor(int x, int y, int z) { return false; }
     default boolean isCobweb(int x, int y, int z) { return false; }
     default boolean isTargetDecoration(int x, int y, int z) { return false; }
+    default boolean isTargetPresent(int x, int y, int z) {
+        return isTargetDecoration(x, y, z) || isClimbable(x, y, z) || isCobweb(x, y, z)
+                || isPressurePlate(x, y, z) || !collisionBoxes(x, y, z).isEmpty();
+    }
+    /** Integer coordinates of the block behind a wall sign, or null. */
+    default Vec3d wallSignSupport(int x, int y, int z) { return null; }
     List<Box> collisionBoxes(int x, int y, int z);
     boolean hasClearance(Box playerBounds);
     // Returns the first ray intersection with this block, or null.
