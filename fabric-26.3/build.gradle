@@ -14,7 +14,11 @@ dependencies {
 // Share tested geometry/search/command policy without packaging any Forge classes.
 sourceSets.main.java { srcDir '../src/main/java'; include '**/core/**', 'io/github/suunxh/caport/fabric/**' }
 sourceSets.test.java { srcDir '../src/test/java'; include '**/core/**', 'io/github/suunxh/caport/fabric/**' }
-processResources { inputs.property 'version', project.version; filesMatching('fabric.mod.json') { expand version: project.version } }
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand version: project.version }
+    from(rootProject.file('../LICENSE'))
+}
 tasks.withType(JavaCompile).configureEach { options.release = 25 }
 java { sourceCompatibility = JavaVersion.VERSION_25; targetCompatibility = JavaVersion.VERSION_25 }
 
