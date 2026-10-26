@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "caport",
   "version": "${version}",
+  "license": "MIT",
   "name": "caport",
   "description": "Target-block and pressure-plate teleport command helper.",
   "environment": "client",

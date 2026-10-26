@@ -35,8 +35,9 @@ Do not commit generated game/dependency files, client worlds, or installable JAR
 
 ## Continuous integration
 
-Review branches build/test both platforms without publishing. Main/tag builds
-publish two distinct releases only after both builds pass. Release descriptions
-contain changelogs; installation requirements and usage remain in the README.
+Pushes to `main`, `v*` tags, and manual workflow runs build both platforms.
+Successful runs publish two platform releases after both builds pass. Release
+descriptions contain changelogs; installation requirements and usage remain in
+the README.
 The Fabric job additionally launches a development client on a dummy Xorg display with Mesa software graphics,
 reaches the title screen, and shuts down through the opt-in smoke-test flag.
