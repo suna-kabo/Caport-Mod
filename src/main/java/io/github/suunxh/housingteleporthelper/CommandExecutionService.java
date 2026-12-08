@@ -16,33 +16,33 @@ public final class CommandExecutionService {
 
     public void reset() { delivery.reset(); }
 
-    public void execute(Destination destination, MinecraftWorldView world, DestinationValidator validator, long tick) {
+    public boolean execute(Destination destination, MinecraftWorldView world, DestinationValidator validator, long tick) {
         final Minecraft mc = Minecraft.getMinecraft();
-        if (mc.thePlayer == null || mc.theWorld == null || mc.currentScreen != null) return;
+        if (mc.thePlayer == null || mc.theWorld == null || mc.currentScreen != null) return false;
         if (!validator.unchanged(world, destination)) {
             feedback.show("Unsafe destination: the target changed.");
-            return;
+            return false;
         }
         TeleportCommandFormatter.Formatted command;
         try {
             command = preparation.prepare(world, validator, destination, config.commandTemplate, config.precision, config.integerOnly);
         } catch (TeleportPreparation.UnsafeCoordinatesException e) {
             feedback.show("Destination unavailable after coordinate rounding. Use decimal coordinates or more precision.");
-            return;
+            return false;
         } catch (IllegalArgumentException e) {
             feedback.show("Invalid command configuration.");
-            return;
+            return false;
         }
-        delivery.deliver(command.command, tick, config.cooldownTicks, new CommandDelivery.Sink() {
+        return delivery.deliver(command.command, tick, config.cooldownTicks, new CommandDelivery.Sink() {
             @Override public void send(String text) { mc.thePlayer.sendChatMessage(text); }
-        });
+        }) == CommandDelivery.Outcome.SENT;
     }
 
-    public void executeRawCommand(String command, long tick) {
+    public boolean executeRawCommand(String command, long tick) {
         final Minecraft mc = Minecraft.getMinecraft();
-        if (mc.thePlayer == null || mc.theWorld == null || mc.currentScreen != null) return;
-        delivery.deliver(command, tick, config.cooldownTicks, new CommandDelivery.Sink() {
+        if (mc.thePlayer == null || mc.theWorld == null || mc.currentScreen != null) return false;
+        return delivery.deliver(command, tick, config.cooldownTicks, new CommandDelivery.Sink() {
             @Override public void send(String text) { mc.thePlayer.sendChatMessage(text); }
-        });
+        }) == CommandDelivery.Outcome.SENT;
     }
 }

@@ -47,6 +47,7 @@ public final class CaportClient implements ClientModInitializer {
     private FabricWorldView searchView;
     private float searchWidth, searchHeight;
     private Vec3d searchOrigin;
+    private String searchActionLabel;
     private long ticks, searchStarted;
     private boolean pendingOpenConfig, launchIntroShown;
     private int localSelectedSlot, savedRealHotbarSlot;
@@ -143,12 +144,13 @@ public final class CaportClient implements ClientModInitializer {
                     localSelectedSlot, config.emeraldSlot, config.redDyeSlot);
             if (action == PracticeSession.VirtualAction.SAVE_CHECKPOINT) {
                 session.saveActiveCheckpoint(localSim.currentCheckpoint());
-                messageComponent(Component.literal("Local checkpoint saved.").withStyle(ChatFormatting.GREEN));
-                playSound(mc, SoundEvents.NOTE_BLOCK_PLING.value(), 1.5F, 0.8F);
+                messageMode(PracticeMode.LOCAL, "Checkpoint saved.", ChatFormatting.GREEN);
+                playSound(mc, SoundEvents.NOTE_BLOCK_PLING.value(), 1.5F, 1.0F);
             } else if (action == PracticeSession.VirtualAction.RETURN_CHECKPOINT) {
                 Checkpoint cp = session.activeCheckpoint();
                 if (cp != null) {
-                    localSim.resetTo(cp);
+                    localSim.resetTo(cp, new FabricWorldView(mc.level, mc.player));
+                    messageMode(PracticeMode.LOCAL, "Teleported to checkpoint.", ChatFormatting.WHITE);
                     playSound(mc, SoundEvents.ENDERMAN_TELEPORT, 1.0F, 0.7F);
                 }
             }
@@ -160,17 +162,19 @@ public final class CaportClient implements ClientModInitializer {
         if (action == PracticeSession.VirtualAction.NONE) return false;
         if (action == PracticeSession.VirtualAction.SAVE_CHECKPOINT) {
             session.saveActiveCheckpoint(poseOf(mc.player));
-            messageComponent(Component.literal("Checkpoint saved.").withStyle(ChatFormatting.GREEN));
-            playSound(mc, SoundEvents.NOTE_BLOCK_PLING.value(), 1.5F, 0.8F);
+            messageMode(PracticeMode.REAL, "Checkpoint saved.", ChatFormatting.GREEN);
+            playSound(mc, SoundEvents.NOTE_BLOCK_PLING.value(), 1.5F, 1.0F);
             return true;
         }
         Checkpoint cp = session.activeCheckpoint();
         if (cp != null && mc.getConnection() != null) {
             try {
                 String cmd = cp.formatTeleportCommand(config.commandTemplate, config.precision, config.integerOnly);
-                delivery.deliver(cmd, ticks, config.cooldownTicks,
-                        text -> mc.getConnection().sendCommand(text.substring(1)));
-                playSound(mc, SoundEvents.ENDERMAN_TELEPORT, 1.0F, 0.7F);
+                if (delivery.deliver(cmd, ticks, config.cooldownTicks,
+                        text -> mc.getConnection().sendCommand(text.substring(1))) == CommandDelivery.Outcome.SENT) {
+                    messageMode(PracticeMode.REAL, "Teleported to checkpoint.", ChatFormatting.WHITE);
+                    playSound(mc, SoundEvents.ENDERMAN_TELEPORT, 1.0F, 0.7F);
+                }
             } catch (IllegalArgumentException e) {
                 message("Invalid command configuration.");
             }
@@ -202,6 +206,18 @@ public final class CaportClient implements ClientModInitializer {
         }
     }
 
+    private void messageMode(PracticeMode mode, String actionText, ChatFormatting actionColor) {
+        if (mode == PracticeMode.LOCAL) {
+            messageComponent(Component.literal("[Local] ").withStyle(ChatFormatting.AQUA)
+                    .append(Component.literal(actionText).withStyle(actionColor)));
+        } else if (mode == PracticeMode.REAL) {
+            messageComponent(Component.literal("[Real] ").withStyle(ChatFormatting.GOLD)
+                    .append(Component.literal(actionText).withStyle(actionColor)));
+        } else {
+            messageComponent(Component.literal(actionText).withStyle(actionColor));
+        }
+    }
+
     private static void playSound(Minecraft mc, SoundEvent sound, float pitch, float volume) {
         mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume));
     }
@@ -229,7 +245,7 @@ public final class CaportClient implements ClientModInitializer {
         return InputConstants.isKeyDown(key.getValue());
     }
 
-    private void cancelSearch() { search = null; searchWorld = null; searchPlayer = null; searchView = null; searchOrigin = null; }
+    private void cancelSearch() { search = null; searchWorld = null; searchPlayer = null; searchView = null; searchOrigin = null; searchActionLabel = null; }
 
     private void startTick(Minecraft mc) {
         if (session.isLocal() && mc.player != null) {
@@ -286,7 +302,8 @@ public final class CaportClient implements ClientModInitializer {
         boolean enabled = mc.player != null && mc.level != null && mc.gui.screen() == null && mc.isWindowActive();
         if (mc.player != null && mc.level != null && search == null) {
             FabricWorldView view = new FabricWorldView(mc.level, mc.player);
-            index.prepare(view, vector(mc.player.position()), config.plateRange);
+            Vec3d warmOrigin = session.isLocal() ? localSim.position() : vector(mc.player.position());
+            index.prepare(view, warmOrigin, config.plateRange);
             index.advance(view, 8192, 2_000_000L);
         }
         if (session.isLocal() && mc.player != null) {
@@ -353,7 +370,9 @@ public final class CaportClient implements ClientModInitializer {
             boolean right = enabled && down(mc.options.keyRight);
             boolean jump = enabled && down(mc.options.keyJump);
             boolean sneak = enabled && down(mc.options.keyShift);
-            boolean sprint = enabled && down(mc.options.keySprint);
+            boolean sprint = enabled && (down(mc.options.keySprint)
+                    || mc.options.keySprint.isDown()
+                    || mc.player.isSprinting());
             localSim.tick(new FabricWorldView(mc.level, mc.player), fwd, back, left, right, jump, sneak, sprint);
         }
         if (pressOnto || pressInto || pressPlate) {
@@ -367,14 +386,15 @@ public final class CaportClient implements ClientModInitializer {
             if (pressOnto || pressInto) {
                 BlockTargetService.TargetMode mode = pressInto
                         ? BlockTargetService.TargetMode.INTO : BlockTargetService.TargetMode.ONTO;
+                String actionLabel = pressInto ? "Teleported into block." : "Teleported onto block.";
                 BlockTargetService.Result result = new BlockTargetService().target(view, eye, look, config.targetRange, validator, mode);
-                if (result.destination != null) applyTeleport(result.destination, view, validator, mc);
+                if (result.destination != null) applyTeleport(result.destination, view, validator, mc, actionLabel);
                 else if (result.failure == BlockTargetService.Failure.UNLOADED) message("Destination in unloaded chunk.");
                 else if (result.failure == BlockTargetService.Failure.UNSAFE) message("Unsafe destination.");
                 else message("No loaded target block found within range.");
             } else {
                 searchWorld = mc.level; searchPlayer = mc.player; searchView = view;
-                searchOrigin = origin; searchStarted = ticks;
+                searchOrigin = origin; searchActionLabel = "Teleported to pressure plate."; searchStarted = ticks;
                 searchWidth = mc.player.getBbWidth(); searchHeight = mc.player.getBbHeight();
                 search = index.search(view, validator, searchOrigin, yaw,
                         config.plateRange, config.coneHalfAngle, eye, look);
@@ -389,25 +409,29 @@ public final class CaportClient implements ClientModInitializer {
         search.advance(8192, 2_000_000L);
         if (search.isDone()) {
             Destination d = search.result();
+            String actionLabel = searchActionLabel;
             cancelSearch();
             if (d == null) message("No pressure plate found in range and facing cone.");
-            else applyTeleport(d, new FabricWorldView(mc.level, mc.player), new DestinationValidator(mc.player.getBbWidth(), mc.player.getBbHeight()), mc);
+            else applyTeleport(d, new FabricWorldView(mc.level, mc.player), new DestinationValidator(mc.player.getBbWidth(), mc.player.getBbHeight()), mc, actionLabel);
         }
     }
 
-    private void applyTeleport(Destination d, FabricWorldView view, DestinationValidator validator, Minecraft mc) {
+    private void applyTeleport(Destination d, FabricWorldView view, DestinationValidator validator, Minecraft mc, String actionLabel) {
         if (session.isLocal()) {
             if (!validator.unchanged(view, d)) { message("Unsafe destination: the target changed."); return; }
-            localSim.teleportLocal(d.feet);
+            localSim.teleportLocal(d.feet, view);
+            messageMode(PracticeMode.LOCAL, actionLabel, ChatFormatting.WHITE);
             return;
         }
-        execute(d, view, validator, mc);
+        if (execute(d, view, validator, mc)) {
+            messageMode(session.mode(), actionLabel, ChatFormatting.WHITE);
+        }
     }
 
     private void enterLocalPractice(Minecraft mc) {
         Checkpoint entry = poseOf(mc.player);
         session.toggleLocal(entry);
-        localSim.resetTo(entry);
+        localSim.resetTo(entry, new FabricWorldView(mc.level, mc.player));
         localSelectedSlot = config.emeraldSlot - 1;
         savedRealHotbarSlot = mc.player.getInventory().getSelectedSlot();
         pendingServerTeleportExit = false;
@@ -434,14 +458,14 @@ public final class CaportClient implements ClientModInitializer {
         }
     }
 
-    private void execute(Destination d, FabricWorldView view, DestinationValidator validator, Minecraft mc) {
-        if (!validator.unchanged(view, d)) { message("Unsafe destination: the target changed."); return; }
+    private boolean execute(Destination d, FabricWorldView view, DestinationValidator validator, Minecraft mc) {
+        if (!validator.unchanged(view, d)) { message("Unsafe destination: the target changed."); return false; }
         TeleportCommandFormatter.Formatted command;
         try { command = preparation.prepare(view, validator, d, config.commandTemplate, config.precision, config.integerOnly); }
-        catch (TeleportPreparation.UnsafeCoordinatesException e) { message("Destination unavailable after rounding. Use decimal coordinates or more precision."); return; }
-        catch (IllegalArgumentException e) { message("Invalid command configuration."); return; }
-        delivery.deliver(command.command, ticks, config.cooldownTicks, new CommandDelivery.Sink() {
+        catch (TeleportPreparation.UnsafeCoordinatesException e) { message("Destination unavailable after rounding. Use decimal coordinates or more precision."); return false; }
+        catch (IllegalArgumentException e) { message("Invalid command configuration."); return false; }
+        return delivery.deliver(command.command, ticks, config.cooldownTicks, new CommandDelivery.Sink() {
             @Override public void send(String text) { mc.getConnection().sendCommand(text.substring(1)); }
-        });
+        }) == CommandDelivery.Outcome.SENT;
     }
 }

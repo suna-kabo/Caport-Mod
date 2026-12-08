@@ -92,4 +92,47 @@ public class LocalPracticeSimulatorTest {
         assertEquals(185.0F, sim.interpolatedYaw(0.25F), 1e-6);
         assertEquals(-15.0F, sim.interpolatedPitch(0.25F), 1e-6);
     }
+
+    @Test public void sprintJumpAppliesPreMoveGroundDragAndMatchesVanillaPeakHeight() {
+        FakeWorld w = flatFloor(-2, 2, -2, 20);
+        LocalPracticeSimulator sim = new LocalPracticeSimulator();
+        sim.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F));
+        for (int i = 0; i < 3; i++) sim.tick(w, false, false, false, false, false, false, false);
+        assertTrue(sim.onGround());
+
+        double startZ = sim.z();
+        double peakY = sim.y();
+        sim.tick(w, true, false, false, false, true, false, true);
+        double firstTickDz = sim.z() - startZ;
+        // Vanilla sprint-jump tick 0 moves ~0.327 blocks (0.2 + 0.13*0.98) before 0.546 ground drag.
+        assertTrue("Sprint jump tick 0 dz should match vanilla (~0.327): " + firstTickDz,
+                firstTickDz > 0.30 && firstTickDz < 0.36);
+
+        for (int i = 1; i < 15; i++) {
+            sim.tick(w, true, false, false, false, false, false, false);
+            if (sim.y() > peakY) peakY = sim.y();
+        }
+        assertEquals(65.252, peakY, 0.01);
+    }
+
+    @Test public void resetWithWorldEnablesImmediateTick1Jump() {
+        FakeWorld w = flatFloor(-1, 1, -1, 1);
+        LocalPracticeSimulator sim = new LocalPracticeSimulator();
+        sim.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), w);
+        assertTrue(sim.onGround());
+        sim.tick(w, false, false, false, false, true, false, false);
+        assertTrue("Jump must fire immediately on tick 1 after reset", sim.y() > 64.3);
+    }
+
+    @Test public void ladderClimbingAndSneakHoldWork() {
+        FakeWorld w = flatFloor(0, 0, 0, 1).climbable(0, 64, 0, new Box(0, 64, 0.875, 1, 65, 1))
+                .climbable(0, 65, 0, new Box(0, 65, 0.875, 1, 66, 1));
+        LocalPracticeSimulator sim = new LocalPracticeSimulator();
+        sim.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), w);
+        for (int i = 0; i < 5; i++) sim.tick(w, false, false, false, false, true, false, false);
+        double climbedY = sim.y();
+        assertTrue("Should climb ladder while jumping: " + climbedY, climbedY > 64.5);
+        sim.tick(w, false, false, false, false, false, true, false);
+        assertEquals("Sneaking on ladder should hold position", climbedY, sim.y(), 1e-6);
+    }
 }

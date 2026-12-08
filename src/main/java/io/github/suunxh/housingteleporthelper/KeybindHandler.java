@@ -40,6 +40,7 @@ public final class KeybindHandler {
     private MinecraftWorldView searchView;
     private DestinationValidator searchValidator;
     private Vec3d searchOrigin;
+    private String searchActionLabel;
     private long ticks, searchStarted;
     private boolean configWarningShown, pendingOpenConfig, launchIntroShown;
 
@@ -90,13 +91,14 @@ public final class KeybindHandler {
                     localSelectedSlot, config.emeraldSlot, config.redDyeSlot);
             if (action == PracticeSession.VirtualAction.SAVE_CHECKPOINT) {
                 session.saveActiveCheckpoint(localSim.currentCheckpoint());
-                feedback.show("\u00a7aLocal checkpoint saved.");
-                playSound(mc, "note.pling", 1.5F);
+                feedback.show("\u00a7b[Local] \u00a7aCheckpoint saved.");
+                playSound(mc, "note.harp", 1.8F);
             } else if (action == PracticeSession.VirtualAction.RETURN_CHECKPOINT) {
                 Checkpoint cp = session.activeCheckpoint();
                 if (cp != null) {
-                    localSim.resetTo(cp);
+                    localSim.resetTo(cp, new MinecraftWorldView(mc.theWorld, mc.thePlayer));
                     if (cameraEntity != null) cameraEntity.syncAllFrom(localSim);
+                    feedback.show("\u00a7b[Local] \u00a7fTeleported to checkpoint.");
                     playSound(mc, "mob.endermen.portal", 1.0F);
                 }
             }
@@ -108,16 +110,18 @@ public final class KeybindHandler {
         if (action == PracticeSession.VirtualAction.NONE) return false;
         if (action == PracticeSession.VirtualAction.SAVE_CHECKPOINT) {
             session.saveActiveCheckpoint(poseOf(mc.thePlayer));
-            feedback.show("\u00a7aCheckpoint saved.");
-            playSound(mc, "note.pling", 1.5F);
+            feedback.show("\u00a76[Real] \u00a7aCheckpoint saved.");
+            playSound(mc, "note.harp", 1.8F);
             return true;
         }
         Checkpoint cp = session.activeCheckpoint();
         if (cp != null) {
             try {
                 String cmd = cp.formatTeleportCommand(config.commandTemplate, config.precision, config.integerOnly);
-                execution.executeRawCommand(cmd, ticks);
-                playSound(mc, "mob.endermen.portal", 1.0F);
+                if (execution.executeRawCommand(cmd, ticks)) {
+                    feedback.show("\u00a76[Real] \u00a7fTeleported to checkpoint.");
+                    playSound(mc, "mob.endermen.portal", 1.0F);
+                }
             } catch (IllegalArgumentException e) {
                 feedback.show("Invalid command configuration.");
             }
@@ -223,7 +227,9 @@ public final class KeybindHandler {
         boolean enabled = mc.thePlayer != null && mc.theWorld != null && mc.currentScreen == null && mc.inGameHasFocus;
         if (mc.thePlayer != null && mc.theWorld != null && search == null) {
             MinecraftWorldView cacheView = new MinecraftWorldView(mc.theWorld, mc.thePlayer);
-            plateIndex.prepare(cacheView, new Vec3d(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ), config.plateRange);
+            Vec3d warmOrigin = session.isLocal() ? localSim.position()
+                    : new Vec3d(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ);
+            plateIndex.prepare(cacheView, warmOrigin, config.plateRange);
             plateIndex.advance(cacheView, 8192, 2_000_000L);
         }
         if (session.isLocal() && mc.thePlayer != null) {
@@ -292,7 +298,9 @@ public final class KeybindHandler {
             boolean right = enabled && down(mc.gameSettings.keyBindRight.getKeyCode());
             boolean jump = enabled && down(mc.gameSettings.keyBindJump.getKeyCode());
             boolean sneak = enabled && down(mc.gameSettings.keyBindSneak.getKeyCode());
-            boolean sprint = enabled && down(mc.gameSettings.keyBindSprint.getKeyCode());
+            boolean sprint = enabled && (down(mc.gameSettings.keyBindSprint.getKeyCode())
+                    || mc.gameSettings.keyBindSprint.isKeyDown()
+                    || mc.thePlayer.isSprinting());
             localSim.tick(new MinecraftWorldView(mc.theWorld, mc.thePlayer), fwd, back, left, right, jump, sneak, sprint);
             if (cameraEntity != null) cameraEntity.syncPositionFrom(localSim);
         }
@@ -307,14 +315,16 @@ public final class KeybindHandler {
             if (pressOnto || pressInto) {
                 BlockTargetService.TargetMode mode = pressInto
                         ? BlockTargetService.TargetMode.INTO : BlockTargetService.TargetMode.ONTO;
+                String actionLabel = pressInto ? "Teleported into block." : "Teleported onto block.";
                 BlockTargetService.Result result = targetService.target(view, eye, look, config.targetRange, validator, mode);
-                if (result.destination != null) applyTeleport(result.destination, view, validator);
+                if (result.destination != null) applyTeleport(result.destination, view, validator, actionLabel);
                 else if (result.failure == BlockTargetService.Failure.UNLOADED) feedback.show("Destination in unloaded chunk.");
                 else if (result.failure == BlockTargetService.Failure.UNSAFE) feedback.show("Unsafe destination.");
                 else feedback.show("No target block found within range.");
             } else {
                 searchWorld = mc.theWorld; searchPlayer = mc.thePlayer; searchView = view; searchValidator = validator;
                 searchOrigin = origin;
+                searchActionLabel = "Teleported to pressure plate.";
                 searchStarted = ticks;
                 search = plateIndex.search(view, validator, searchOrigin, yaw,
                         config.plateRange, config.coneHalfAngle, eye, look);
@@ -334,29 +344,34 @@ public final class KeybindHandler {
             Destination destination = search.result();
             MinecraftWorldView view = searchView;
             DestinationValidator validator = searchValidator;
+            String actionLabel = searchActionLabel;
             cancelSearch();
             if (destination == null) feedback.show("No pressure plate found in range and facing cone.");
-            else applyTeleport(destination, view, validator);
+            else applyTeleport(destination, view, validator, actionLabel);
         }
     }
 
-    private void applyTeleport(Destination destination, MinecraftWorldView view, DestinationValidator validator) {
+    private void applyTeleport(Destination destination, MinecraftWorldView view, DestinationValidator validator, String actionLabel) {
         if (session.isLocal()) {
             if (!validator.unchanged(view, destination)) {
                 feedback.show("Unsafe destination: the target changed.");
                 return;
             }
-            localSim.teleportLocal(destination.feet);
+            localSim.teleportLocal(destination.feet, view);
             if (cameraEntity != null) cameraEntity.syncAllFrom(localSim);
+            feedback.show("\u00a7b[Local] \u00a7f" + actionLabel);
             return;
         }
-        execution.execute(destination, view, validator, ticks);
+        if (execution.execute(destination, view, validator, ticks)) {
+            if (session.mode() == PracticeMode.REAL) feedback.show("\u00a76[Real] \u00a7f" + actionLabel);
+            else feedback.show(actionLabel);
+        }
     }
 
     private void enterLocalPractice(Minecraft mc) {
         Checkpoint entry = poseOf(mc.thePlayer);
         session.toggleLocal(entry);
-        localSim.resetTo(entry);
+        localSim.resetTo(entry, new MinecraftWorldView(mc.theWorld, mc.thePlayer));
         localSelectedSlot = config.emeraldSlot - 1;
         savedRealHotbarSlot = mc.thePlayer.inventory.currentItem;
         lastRealPos = new Vec3d(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ);
@@ -406,7 +421,7 @@ public final class KeybindHandler {
         return new Checkpoint(p.posX, p.posY, p.posZ, p.rotationYaw, p.rotationPitch);
     }
 
-    private void cancelSearch() { search = null; searchWorld = null; searchPlayer = null; searchView = null; searchValidator = null; searchOrigin = null; }
+    private void cancelSearch() { search = null; searchWorld = null; searchPlayer = null; searchView = null; searchValidator = null; searchOrigin = null; searchActionLabel = null; }
     private static Vec3d vector(Vec3 v) { return new Vec3d(v.xCoord, v.yCoord, v.zCoord); }
     private static boolean down(int code) {
         if (code == 0) return false;
