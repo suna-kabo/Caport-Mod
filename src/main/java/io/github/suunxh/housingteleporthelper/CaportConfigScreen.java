@@ -14,8 +14,7 @@ public final class CaportConfigScreen extends GuiScreen {
     private static final int BTN_REAL_COLOR = 5;
     private static final int BTN_TARGET_RANGE = 6;
     private static final int BTN_COOLDOWN = 7;
-    private static final int BTN_YAW_PITCH = 8;
-    private static final int BTN_DONE = 9;
+    private static final int BTN_DONE = 8;
 
     private final GuiScreen parent;
     private final ModConfiguration config;
@@ -37,12 +36,11 @@ public final class CaportConfigScreen extends GuiScreen {
         buttonList.add(new GuiButton(BTN_EMERALD, left, top, 150, 20, emeraldText()));
         buttonList.add(new GuiButton(BTN_RED_DYE, right, top, 150, 20, redDyeText()));
         buttonList.add(new GuiButton(BTN_HUD_ENABLED, left, top + 26, 150, 20, hudText()));
-        buttonList.add(new GuiButton(BTN_YAW_PITCH, right, top + 26, 150, 20, yawPitchText()));
+        buttonList.add(new GuiButton(BTN_TARGET_RANGE, right, top + 26, 150, 20, rangeText()));
         buttonList.add(new GuiButton(BTN_LOCAL_COLOR, left, top + 52, 150, 20, localColorText()));
         buttonList.add(new GuiButton(BTN_REAL_COLOR, right, top + 52, 150, 20, realColorText()));
-        buttonList.add(new GuiButton(BTN_TARGET_RANGE, left, top + 78, 150, 20, rangeText()));
-        buttonList.add(new GuiButton(BTN_COOLDOWN, right, top + 78, 150, 20, cooldownText()));
-        buttonList.add(new GuiButton(BTN_DONE, width / 2 - 100, top + 118, 200, 20, "Done"));
+        buttonList.add(new GuiButton(BTN_COOLDOWN, width / 2 - 75, top + 78, 150, 20, cooldownText()));
+        buttonList.add(new GuiButton(BTN_DONE, width / 2 - 100, top + 114, 200, 20, "Done"));
     }
 
     @Override protected void actionPerformed(GuiButton button) {
@@ -74,10 +72,6 @@ public final class CaportConfigScreen extends GuiScreen {
             case BTN_COOLDOWN:
                 config.cooldownTicks = PracticeHudConfig.cycleCooldown(config.cooldownTicks);
                 button.displayString = cooldownText();
-                break;
-            case BTN_YAW_PITCH:
-                config.includeYawPitch = !config.includeYawPitch;
-                button.displayString = yawPitchText();
                 break;
             case BTN_DONE:
                 config.save();
@@ -145,5 +139,4 @@ public final class CaportConfigScreen extends GuiScreen {
     private String realColorText() { return "Real Color: " + PracticeHudConfig.colorName(config.realHudColor); }
     private String rangeText() { return "TP Max Range: " + (int) config.targetRange; }
     private String cooldownText() { return "TP Cooldown: " + config.cooldownTicks + "t"; }
-    private String yawPitchText() { return "/tp Yaw/Pitch: " + (config.includeYawPitch ? "ON" : "OFF"); }
 }

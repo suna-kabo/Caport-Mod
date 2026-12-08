@@ -83,4 +83,13 @@ public class LocalPracticeSimulatorTest {
         assertEquals(68.0, sim.y(), 0);
         assertEquals(4.5, sim.z(), 0);
     }
+
+    @Test public void turningAcross180DegreesIsContinuousAndImmediate() {
+        LocalPracticeSimulator sim = new LocalPracticeSimulator();
+        sim.resetTo(new Checkpoint(0.5, 64.0, 0.5, 175.0F, 0.0F));
+        sim.turn(10.0F, -15.0F);
+        assertEquals(185.0F, sim.yaw(), 1e-6);
+        assertEquals(185.0F, sim.interpolatedYaw(0.25F), 1e-6);
+        assertEquals(-15.0F, sim.interpolatedPitch(0.25F), 1e-6);
+    }
 }

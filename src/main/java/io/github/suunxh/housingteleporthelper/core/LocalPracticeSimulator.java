@@ -42,8 +42,10 @@ public final class LocalPracticeSimulator {
     }
 
     public void turn(float deltaYaw, float deltaPitch) {
-        yaw = Checkpoint.wrapDegrees(yaw + deltaYaw);
+        yaw += deltaYaw;
         pitch = clampPitch(pitch + deltaPitch);
+        prevYaw = yaw;
+        prevPitch = pitch;
     }
 
     public void tick(WorldView world, boolean forward, boolean back, boolean left, boolean right,
@@ -212,6 +214,9 @@ public final class LocalPracticeSimulator {
         return Math.max(-90.0F, Math.min(90.0F, p));
     }
 
+    public double prevX() { return prevX; }
+    public double prevY() { return prevY; }
+    public double prevZ() { return prevZ; }
     public double x() { return x; }
     public double y() { return y; }
     public double z() { return z; }
@@ -224,11 +229,8 @@ public final class LocalPracticeSimulator {
     public double interpolatedX(float pt) { return prevX + (x - prevX) * pt; }
     public double interpolatedY(float pt) { return prevY + (y - prevY) * pt; }
     public double interpolatedZ(float pt) { return prevZ + (z - prevZ) * pt; }
-    public float interpolatedYaw(float pt) {
-        float diff = Checkpoint.wrapDegrees(yaw - prevYaw);
-        return prevYaw + diff * pt;
-    }
-    public float interpolatedPitch(float pt) { return prevPitch + (pitch - prevPitch) * pt; }
+    public float interpolatedYaw(float pt) { return yaw; }
+    public float interpolatedPitch(float pt) { return pitch; }
 
     public Vec3d position() { return new Vec3d(x, y, z); }
     public Vec3d eyePosition(float pt) {

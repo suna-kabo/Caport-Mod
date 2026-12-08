@@ -47,7 +47,7 @@ All keybinds can be changed in **Options → Controls → caport**:
   - Right-click **Emerald** to save your current position.
   - Right-click **Red Dye** to run `/tp` back to your saved position.
   - Press **O** again to exit.
-- **Open Config Menu** (unbound by default): Set an optional keybind in Controls, click the **Caport** button in the **Esc Pause Menu**, or run `/caport`.
+- **Open Config Menu** (unbound by default): Set an optional keybind in Controls, click the **Caport** button in **Options** or the **Esc Pause Menu**, or run `/caport`.
 
 ## Commands
 
@@ -55,7 +55,7 @@ All `/caport` commands run locally on your client and are never sent to the serv
 
 | Command | What it does |
 | --- | --- |
-| `/caport` | Opens the Caport settings menu (slots, HUD position & colors, TP range, cooldown, `/tp` yaw/pitch). |
+| `/caport` | Opens the Caport settings menu (slots, HUD position & colors, TP range, cooldown). |
 | `/caport help` | Shows all Caport commands and their basic functions in chat. |
 
 ## Good to know

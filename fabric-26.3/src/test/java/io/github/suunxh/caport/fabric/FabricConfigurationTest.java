@@ -8,17 +8,14 @@ import static org.junit.Assert.*;
 public class FabricConfigurationTest {
     @Rule public TemporaryFolder temp = new TemporaryFolder();
 
-    @Test public void defaultsAndOnboardingPersistAcrossRestart() {
+    @Test public void defaultsPersistAcrossRestart() {
         Path file = temp.getRoot().toPath().resolve("caport.properties");
         FabricConfiguration first = new FabricConfiguration(file);
         assertEquals(2, first.cooldownTicks);
         assertEquals(128, first.targetRange, 0);
-        assertFalse(first.onboardingShown);
-        first.onboardingShown = true;
         first.commandTemplate = "/teleport {x} {y} {z}";
         first.save();
         FabricConfiguration loaded = new FabricConfiguration(file);
-        assertTrue(loaded.onboardingShown);
         assertEquals(first.commandTemplate, loaded.commandTemplate);
     }
 
@@ -79,7 +76,6 @@ public class FabricConfigurationTest {
         config.hudY = 0.8;
         config.localHudColor = 0x55FF55;
         config.realHudColor = 0xFF5555;
-        config.includeYawPitch = true;
         config.save();
 
         FabricConfiguration loaded = new FabricConfiguration(file);
@@ -89,6 +85,5 @@ public class FabricConfigurationTest {
         assertEquals(0.8, loaded.hudY, 1e-6);
         assertEquals(0x55FF55, loaded.localHudColor);
         assertEquals(0xFF5555, loaded.realHudColor);
-        assertTrue(loaded.includeYawPitch);
     }
 }

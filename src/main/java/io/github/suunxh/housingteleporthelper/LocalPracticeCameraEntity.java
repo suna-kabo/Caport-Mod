@@ -16,18 +16,23 @@ public final class LocalPracticeCameraEntity extends EntityLivingBase {
         noClip = true;
     }
 
-    public void syncFrom(LocalPracticeSimulator sim) {
-        lastTickPosX = prevPosX = sim.interpolatedX(0.0F);
-        lastTickPosY = prevPosY = sim.interpolatedY(0.0F);
-        lastTickPosZ = prevPosZ = sim.interpolatedZ(0.0F);
+    public void syncPositionFrom(LocalPracticeSimulator sim) {
+        lastTickPosX = prevPosX = sim.prevX();
+        lastTickPosY = prevPosY = sim.prevY();
+        lastTickPosZ = prevPosZ = sim.prevZ();
         setPosition(sim.x(), sim.y(), sim.z());
-        prevRotationYaw = sim.interpolatedYaw(0.0F);
-        prevRotationPitch = sim.interpolatedPitch(0.0F);
-        rotationYaw = sim.yaw();
-        rotationPitch = sim.pitch();
-        prevRotationYawHead = prevRotationYaw;
-        rotationYawHead = rotationYaw;
+        onGround = sim.onGround();
         currentEyeHeight = sim.eyeHeight();
+    }
+
+    public void syncRotationFrom(LocalPracticeSimulator sim) {
+        prevRotationYaw = rotationYaw = prevRotationYawHead = rotationYawHead = sim.yaw();
+        prevRotationPitch = rotationPitch = sim.pitch();
+    }
+
+    public void syncAllFrom(LocalPracticeSimulator sim) {
+        syncPositionFrom(sim);
+        syncRotationFrom(sim);
     }
 
     @Override public float getEyeHeight() { return currentEyeHeight; }

@@ -10,13 +10,18 @@ import net.fabricmc.fabric.api.client.command.v2.*;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.*;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -29,6 +34,7 @@ public final class CaportClient implements ClientModInitializer {
     private FabricConfiguration config;
     private KeyMapping targetOntoKey, targetIntoKey, plateKey, configKey, realPracticeKey, localPracticeKey;
     private final PressGate gate = new PressGate(6);
+    private final PressGate hotbarGate = new PressGate(9);
     private final PressurePlateIndex index = new PressurePlateIndex();
     private final CommandDelivery delivery = new CommandDelivery();
     private final TeleportPreparation preparation = new TeleportPreparation();
@@ -42,7 +48,7 @@ public final class CaportClient implements ClientModInitializer {
     private float searchWidth, searchHeight;
     private Vec3d searchOrigin;
     private long ticks, searchStarted;
-    private boolean pendingOpenConfig;
+    private boolean pendingOpenConfig, launchIntroShown;
     private int localSelectedSlot, savedRealHotbarSlot;
     private boolean pendingServerTeleportExit;
     private ItemStack virtualEmerald, virtualRedDye;
@@ -71,6 +77,10 @@ public final class CaportClient implements ClientModInitializer {
                 Screens.getWidgets(screen).add(Button.builder(Component.literal("Caport"),
                         b -> mc.gui.setScreen(new CaportConfigScreen(screen, config)))
                         .bounds(scaledWidth / 2 + 104, scaledHeight / 4 + 24 - 16, 70, 20).build());
+            } else if (screen instanceof OptionsScreen) {
+                Screens.getWidgets(screen).add(Button.builder(Component.literal("Caport"),
+                        b -> mc.gui.setScreen(new CaportConfigScreen(screen, config)))
+                        .bounds(scaledWidth - 78, 8, 70, 20).build());
             }
         });
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("caport", "practice_hud"), (graphics, deltaTracker) -> {
@@ -133,10 +143,14 @@ public final class CaportClient implements ClientModInitializer {
                     localSelectedSlot, config.emeraldSlot, config.redDyeSlot);
             if (action == PracticeSession.VirtualAction.SAVE_CHECKPOINT) {
                 session.saveActiveCheckpoint(localSim.currentCheckpoint());
-                message("Local checkpoint saved.");
+                messageComponent(Component.literal("Local checkpoint saved.").withStyle(ChatFormatting.GREEN));
+                playSound(mc, SoundEvents.NOTE_BLOCK_PLING.value(), 1.5F, 0.8F);
             } else if (action == PracticeSession.VirtualAction.RETURN_CHECKPOINT) {
                 Checkpoint cp = session.activeCheckpoint();
-                if (cp != null) localSim.resetTo(cp);
+                if (cp != null) {
+                    localSim.resetTo(cp);
+                    playSound(mc, SoundEvents.ENDERMAN_TELEPORT, 1.0F, 0.7F);
+                }
             }
             return true;
         }
@@ -146,16 +160,17 @@ public final class CaportClient implements ClientModInitializer {
         if (action == PracticeSession.VirtualAction.NONE) return false;
         if (action == PracticeSession.VirtualAction.SAVE_CHECKPOINT) {
             session.saveActiveCheckpoint(poseOf(mc.player));
-            message("Checkpoint saved.");
+            messageComponent(Component.literal("Checkpoint saved.").withStyle(ChatFormatting.GREEN));
+            playSound(mc, SoundEvents.NOTE_BLOCK_PLING.value(), 1.5F, 0.8F);
             return true;
         }
         Checkpoint cp = session.activeCheckpoint();
         if (cp != null && mc.getConnection() != null) {
             try {
-                String cmd = cp.formatTeleportCommand(config.commandTemplate, config.precision,
-                        config.integerOnly, config.includeYawPitch);
+                String cmd = cp.formatTeleportCommand(config.commandTemplate, config.precision, config.integerOnly);
                 delivery.deliver(cmd, ticks, config.cooldownTicks,
                         text -> mc.getConnection().sendCommand(text.substring(1)));
+                playSound(mc, SoundEvents.ENDERMAN_TELEPORT, 1.0F, 0.7F);
             } catch (IllegalArgumentException e) {
                 message("Invalid command configuration.");
             }
@@ -171,12 +186,24 @@ public final class CaportClient implements ClientModInitializer {
     }
 
     private void commandMessage(FabricClientCommandSource source, String text) {
-        source.sendFeedback(Component.literal("[caport] " + text));
+        source.sendFeedback(Component.literal("[Caport] ").withStyle(ChatFormatting.AQUA)
+                .append(Component.literal(text).withStyle(ChatFormatting.WHITE)));
     }
 
     private void message(String text) {
+        messageComponent(Component.literal(text).withStyle(ChatFormatting.WHITE));
+    }
+
+    private void messageComponent(Component body) {
         Minecraft mc = Minecraft.getInstance();
-        if (config.feedback && mc.player != null) mc.gui.hud.getChat().addClientSystemMessage(Component.literal("[caport] " + text));
+        if (config.feedback && mc.player != null) {
+            mc.gui.hud.getChat().addClientSystemMessage(
+                    Component.literal("[Caport] ").withStyle(ChatFormatting.AQUA).append(body));
+        }
+    }
+
+    private static void playSound(Minecraft mc, SoundEvent sound, float pitch, float volume) {
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume));
     }
 
     public void blockChanged(ClientLevel world, int x, int y, int z) {
@@ -206,12 +233,6 @@ public final class CaportClient implements ClientModInitializer {
 
     private void startTick(Minecraft mc) {
         if (session.isLocal() && mc.player != null) {
-            for (int i = 0; i < mc.options.keyHotbarSlots.length; i++) {
-                KeyMapping kb = mc.options.keyHotbarSlots[i];
-                boolean pressed = false;
-                while (kb.consumeClick()) pressed = true;
-                if (pressed && mc.gui.screen() == null && mc.isWindowActive()) localSelectedSlot = i;
-            }
             mc.player.getInventory().setSelectedSlot(savedRealHotbarSlot);
         }
     }
@@ -220,11 +241,11 @@ public final class CaportClient implements ClientModInitializer {
         ticks++;
         Object connectionKey = mc.level == null ? null : (mc.getConnection() != null ? mc.getConnection() : mc);
         if (joinNotice.shouldShow(connectionKey, mc.player != null)) {
-            message("Caport loaded.");
-            if (!config.onboardingShown) {
-                message("First time? Use /caport for settings, /caport help for commands, and Options -> Controls for keybinds.");
-                config.onboardingShown = true;
-                config.save();
+            if (!launchIntroShown) {
+                message("Caport loaded. Use /caport for settings, /caport help for commands, and Options -> Controls for keybinds.");
+                launchIntroShown = true;
+            } else {
+                message("Caport loaded.");
             }
         }
         if (Boolean.getBoolean("caport.smokeTest")) {
@@ -241,18 +262,18 @@ public final class CaportClient implements ClientModInitializer {
             }
         }
         if (mc.level != previousWorld) {
-            exitLocalPractice(mc, null);
+            exitLocalPractice(mc, null, false);
             cancelSearch(); index.clear(); delivery.reset(); session.resetSession();
             previousWorld = mc.level;
         }
         if (session.isLocal()) {
             if (mc.player == null || mc.level == null) {
-                exitLocalPractice(mc, null);
+                exitLocalPractice(mc, null, false);
                 session.resetSession();
             } else if (mc.player.isDeadOrDying()) {
-                exitLocalPractice(mc, "Local Practice exited (player died).");
+                exitLocalPractice(mc, "exited (player died).", true);
             } else if (pendingServerTeleportExit) {
-                exitLocalPractice(mc, "Local Practice exited (server teleport).");
+                exitLocalPractice(mc, "exited (server teleport).", true);
             }
         }
         pendingServerTeleportExit = false;
@@ -263,6 +284,24 @@ public final class CaportClient implements ClientModInitializer {
             return;
         }
         boolean enabled = mc.player != null && mc.level != null && mc.gui.screen() == null && mc.isWindowActive();
+        if (mc.player != null && mc.level != null && search == null) {
+            FabricWorldView view = new FabricWorldView(mc.level, mc.player);
+            index.prepare(view, vector(mc.player.position()), config.plateRange);
+            index.advance(view, 8192, 2_000_000L);
+        }
+        if (session.isLocal() && mc.player != null) {
+            int[] hotbarCodes = new int[9];
+            boolean[] hotbarDown = new boolean[9];
+            for (int i = 0; i < 9; i++) {
+                hotbarCodes[i] = code(mc.options.keyHotbarSlots[i]);
+                hotbarDown[i] = down(mc.options.keyHotbarSlots[i]);
+            }
+            boolean[] hotbarTriggers = hotbarGate.updateMany(hotbarCodes, hotbarDown, enabled, null);
+            for (int i = 0; i < 9; i++) {
+                if (hotbarTriggers[i]) localSelectedSlot = i;
+            }
+            mc.player.getInventory().setSelectedSlot(savedRealHotbarSlot);
+        }
         while (targetOntoKey.consumeClick()) { }
         while (targetIntoKey.consumeClick()) { }
         while (plateKey.consumeClick()) { }
@@ -278,11 +317,6 @@ public final class CaportClient implements ClientModInitializer {
                 enabled, conflictOut);
         boolean pressOnto = triggers[0], pressInto = triggers[1], pressPlate = triggers[2],
                 pressConfig = triggers[3], pressReal = triggers[4], pressLocal = triggers[5];
-        if (mc.player != null && mc.level != null && search == null) {
-            FabricWorldView view = new FabricWorldView(mc.level, mc.player);
-            index.prepare(view, vector(mc.player.position()), config.plateRange);
-            index.advance(view, 8192, 2_000_000L);
-        }
         if (conflictOut[0]) { cancelSearch(); message("Actions share a key. Assign different keys in Controls."); }
         if (pressConfig) {
             cancelSearch();
@@ -291,19 +325,23 @@ public final class CaportClient implements ClientModInitializer {
         }
         if (pressReal) {
             cancelSearch();
-            if (session.isLocal()) exitLocalPractice(mc, null);
+            if (session.isLocal()) exitLocalPractice(mc, null, false);
             PracticeMode next = session.toggleReal(poseOf(mc.player));
             if (next == PracticeMode.REAL) {
-                message("Real Practice enabled. Right-click Emerald (slot " + config.emeraldSlot
-                        + ") to save, Red Dye (slot " + config.redDyeSlot + ") to return.");
+                messageComponent(Component.literal("Real Practice").withStyle(ChatFormatting.GOLD)
+                        .append(Component.literal(" enabled. Right-click Emerald (slot " + config.emeraldSlot
+                                + ") to save, Red Dye (slot " + config.redDyeSlot + ") to return.").withStyle(ChatFormatting.WHITE)));
+                playSound(mc, SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F, 0.7F);
             } else {
-                message("Real Practice disabled.");
+                messageComponent(Component.literal("Real Practice").withStyle(ChatFormatting.GOLD)
+                        .append(Component.literal(" disabled.").withStyle(ChatFormatting.WHITE)));
+                playSound(mc, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.8F, 0.7F);
             }
         }
         if (pressLocal) {
             cancelSearch();
             if (session.isLocal()) {
-                exitLocalPractice(mc, "Local Practice disabled.");
+                exitLocalPractice(mc, "disabled.", true);
             } else {
                 enterLocalPractice(mc);
             }
@@ -345,7 +383,7 @@ public final class CaportClient implements ClientModInitializer {
         if (search == null) return;
         Vec3d currentOrigin = session.isLocal() ? localSim.position() : vector(mc.player.position());
         if (!enabled || mc.level != searchWorld || mc.player != searchPlayer || ticks - searchStarted > 200
-                || searchOrigin.distanceSquared(currentOrigin) > .25
+                || (!session.isLocal() && searchOrigin.distanceSquared(currentOrigin) > .25)
                 || mc.player.getBbWidth() != searchWidth || mc.player.getBbHeight() != searchHeight) { cancelSearch(); return; }
         searchView.beginTick();
         search.advance(8192, 2_000_000L);
@@ -373,11 +411,13 @@ public final class CaportClient implements ClientModInitializer {
         localSelectedSlot = config.emeraldSlot - 1;
         savedRealHotbarSlot = mc.player.getInventory().getSelectedSlot();
         pendingServerTeleportExit = false;
-        message("Local Practice enabled. Right-click Emerald (slot " + config.emeraldSlot
-                + ") to save, Red Dye (slot " + config.redDyeSlot + ") to reset.");
+        messageComponent(Component.literal("Local Practice").withStyle(ChatFormatting.AQUA)
+                .append(Component.literal(" enabled. Right-click Emerald (slot " + config.emeraldSlot
+                        + ") to save, Red Dye (slot " + config.redDyeSlot + ") to reset.").withStyle(ChatFormatting.WHITE)));
+        playSound(mc, SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F, 0.7F);
     }
 
-    private void exitLocalPractice(Minecraft mc, String reason) {
+    private void exitLocalPractice(Minecraft mc, String reasonTail, boolean withSound) {
         if (!session.isLocal()) return;
         session.exit();
         pendingServerTeleportExit = false;
@@ -385,7 +425,13 @@ public final class CaportClient implements ClientModInitializer {
             mc.player.getInventory().setSelectedSlot(savedRealHotbarSlot);
         }
         KeyMapping.releaseAll();
-        if (reason != null) message(reason);
+        if (reasonTail != null) {
+            messageComponent(Component.literal("Local Practice").withStyle(ChatFormatting.AQUA)
+                    .append(Component.literal(" " + reasonTail).withStyle(ChatFormatting.WHITE)));
+        }
+        if (withSound && mc.player != null) {
+            playSound(mc, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.8F, 0.7F);
+        }
     }
 
     private void execute(Destination d, FabricWorldView view, DestinationValidator validator, Minecraft mc) {

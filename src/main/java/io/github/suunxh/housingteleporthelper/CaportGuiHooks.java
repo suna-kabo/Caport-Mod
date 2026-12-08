@@ -7,6 +7,7 @@ import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiIngameMenu;
+import net.minecraft.client.gui.GuiOptions;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
@@ -36,11 +37,15 @@ public final class CaportGuiHooks {
         if (event.gui instanceof GuiIngameMenu) {
             event.buttonList.add(new GuiButton(PAUSE_BUTTON_ID,
                     event.gui.width / 2 + 104, event.gui.height / 4 + 24 - 16, 70, 20, "Caport"));
+        } else if (event.gui instanceof GuiOptions) {
+            event.buttonList.add(new GuiButton(PAUSE_BUTTON_ID,
+                    event.gui.width - 78, 8, 70, 20, "Caport"));
         }
     }
 
     @SubscribeEvent public void onActionPerformed(GuiScreenEvent.ActionPerformedEvent.Post event) {
-        if (event.gui instanceof GuiIngameMenu && event.button.id == PAUSE_BUTTON_ID) {
+        if ((event.gui instanceof GuiIngameMenu || event.gui instanceof GuiOptions)
+                && event.button.id == PAUSE_BUTTON_ID) {
             Minecraft.getMinecraft().displayGuiScreen(new CaportConfigScreen(event.gui, config));
         }
     }

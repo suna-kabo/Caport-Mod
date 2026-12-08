@@ -2,13 +2,16 @@ package io.github.suunxh.housingteleporthelper;
 
 import io.github.suunxh.housingteleporthelper.core.*;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.util.MovementInput;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.Vec3;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.InputEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -24,6 +27,7 @@ public final class KeybindHandler {
     private final ChatFeedback feedback;
     private final CommandExecutionService execution;
     private final PressGate gate = new PressGate(6);
+    private final PressGate hotbarGate = new PressGate(9);
     private final BlockTargetService targetService = new BlockTargetService();
     private final WorldJoinNotice joinNotice = new WorldJoinNotice();
     private final PracticeSession session = new PracticeSession();
@@ -37,7 +41,7 @@ public final class KeybindHandler {
     private DestinationValidator searchValidator;
     private Vec3d searchOrigin;
     private long ticks, searchStarted;
-    private boolean configWarningShown, pendingOpenConfig;
+    private boolean configWarningShown, pendingOpenConfig, launchIntroShown;
 
     private LocalPracticeCameraEntity cameraEntity;
     private MovementInput savedMovementInput;
@@ -86,12 +90,14 @@ public final class KeybindHandler {
                     localSelectedSlot, config.emeraldSlot, config.redDyeSlot);
             if (action == PracticeSession.VirtualAction.SAVE_CHECKPOINT) {
                 session.saveActiveCheckpoint(localSim.currentCheckpoint());
-                feedback.show("Local checkpoint saved.");
+                feedback.show("\u00a7aLocal checkpoint saved.");
+                playSound(mc, "note.pling", 1.5F);
             } else if (action == PracticeSession.VirtualAction.RETURN_CHECKPOINT) {
                 Checkpoint cp = session.activeCheckpoint();
                 if (cp != null) {
                     localSim.resetTo(cp);
-                    if (cameraEntity != null) cameraEntity.syncFrom(localSim);
+                    if (cameraEntity != null) cameraEntity.syncAllFrom(localSim);
+                    playSound(mc, "mob.endermen.portal", 1.0F);
                 }
             }
             return true;
@@ -102,20 +108,33 @@ public final class KeybindHandler {
         if (action == PracticeSession.VirtualAction.NONE) return false;
         if (action == PracticeSession.VirtualAction.SAVE_CHECKPOINT) {
             session.saveActiveCheckpoint(poseOf(mc.thePlayer));
-            feedback.show("Checkpoint saved.");
+            feedback.show("\u00a7aCheckpoint saved.");
+            playSound(mc, "note.pling", 1.5F);
             return true;
         }
         Checkpoint cp = session.activeCheckpoint();
         if (cp != null) {
             try {
-                String cmd = cp.formatTeleportCommand(config.commandTemplate, config.precision,
-                        config.integerOnly, config.includeYawPitch);
+                String cmd = cp.formatTeleportCommand(config.commandTemplate, config.precision, config.integerOnly);
                 execution.executeRawCommand(cmd, ticks);
+                playSound(mc, "mob.endermen.portal", 1.0F);
             } catch (IllegalArgumentException e) {
                 feedback.show("Invalid command configuration.");
             }
         }
         return true;
+    }
+
+    @SubscribeEvent public void onKeyInput(InputEvent.KeyInputEvent event) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (!session.isLocal() || mc.thePlayer == null || mc.currentScreen != null || !mc.inGameHasFocus) return;
+        for (KeyBinding kb : mc.gameSettings.keyBindsHotbar) {
+            while (kb.isPressed()) { }
+        }
+        while (mc.gameSettings.keyBindAttack.isPressed()) { }
+        while (mc.gameSettings.keyBindUseItem.isPressed()) { }
+        while (mc.gameSettings.keyBindPickBlock.isPressed()) { }
+        while (mc.gameSettings.keyBindDrop.isPressed()) { }
     }
 
     @SubscribeEvent public void onRenderTick(TickEvent.RenderTickEvent event) {
@@ -130,13 +149,20 @@ public final class KeybindHandler {
             savedRealPrevYaw = mc.thePlayer.prevRotationYaw;
             savedRealPrevPitch = mc.thePlayer.prevRotationPitch;
             renderLockActive = true;
-        } else if (renderLockActive) {
-            float dYaw = mc.thePlayer.rotationYaw - savedRealYaw;
-            float dPitch = mc.thePlayer.rotationPitch - savedRealPitch;
-            if (dYaw != 0.0F || dPitch != 0.0F) {
-                localSim.turn(dYaw, dPitch);
-                if (cameraEntity != null) cameraEntity.syncFrom(localSim);
+            if (mc.inGameHasFocus && mc.currentScreen == null) {
+                mc.mouseHelper.mouseXYChange();
+                float f = mc.gameSettings.mouseSensitivity * 0.6F + 0.2F;
+                float f1 = f * f * f * 8.0F;
+                float dYaw = mc.mouseHelper.deltaX * f1 * 0.15F;
+                float dPitch = -mc.mouseHelper.deltaY * f1 * 0.15F * (mc.gameSettings.invertMouse ? -1.0F : 1.0F);
+                mc.mouseHelper.deltaX = 0;
+                mc.mouseHelper.deltaY = 0;
+                if (dYaw != 0.0F || dPitch != 0.0F) {
+                    localSim.turn(dYaw, dPitch);
+                }
+                if (cameraEntity != null) cameraEntity.syncRotationFrom(localSim);
             }
+        } else if (renderLockActive) {
             mc.thePlayer.rotationYaw = savedRealYaw;
             mc.thePlayer.rotationPitch = savedRealPitch;
             mc.thePlayer.prevRotationYaw = savedRealPrevYaw;
@@ -149,15 +175,9 @@ public final class KeybindHandler {
         Minecraft mc = Minecraft.getMinecraft();
         if (event.phase == TickEvent.Phase.START) {
             if (session.isLocal() && mc.thePlayer != null) {
-                for (int i = 0; i < mc.gameSettings.keyBindsHotbar.length; i++) {
-                    KeyBinding kb = mc.gameSettings.keyBindsHotbar[i];
-                    boolean pressed = false;
-                    while (kb.isPressed()) pressed = true;
-                    if (pressed && mc.currentScreen == null && mc.inGameHasFocus) localSelectedSlot = i;
+                for (KeyBinding kb : mc.gameSettings.keyBindsHotbar) {
+                    while (kb.isPressed()) { }
                 }
-                while (mc.gameSettings.keyBindAttack.isPressed()) { }
-                while (mc.gameSettings.keyBindUseItem.isPressed()) { }
-                while (mc.gameSettings.keyBindPickBlock.isPressed()) { }
                 mc.thePlayer.inventory.currentItem = savedRealHotbarSlot;
             }
             return;
@@ -166,14 +186,15 @@ public final class KeybindHandler {
         ticks++;
         Object connectionKey = mc.theWorld == null ? null : (mc.getNetHandler() != null ? mc.getNetHandler() : mc);
         if (joinNotice.shouldShow(connectionKey, mc.thePlayer != null)) {
-            feedback.show("Caport loaded.");
-            if (!config.onboardingShown) {
-                feedback.show("First time? Use /caport for settings, /caport help for commands, and Options -> Controls for keybinds.");
-                config.markOnboardingShown();
+            if (!launchIntroShown) {
+                feedback.show("Caport loaded. Use /caport for settings, /caport help for commands, and Options -> Controls for keybinds.");
+                launchIntroShown = true;
+            } else {
+                feedback.show("Caport loaded.");
             }
         }
         if (mc.theWorld != previousWorld) {
-            exitLocalPractice(mc, null);
+            exitLocalPractice(mc, null, false);
             cancelSearch(); execution.reset(); plateIndex.clear(); session.resetSession();
             if (cacheTracker != null) cacheTracker.close();
             cacheTracker = mc.theWorld == null ? null : new PlateCacheTracker(mc.theWorld, plateIndex);
@@ -181,14 +202,14 @@ public final class KeybindHandler {
         }
         if (session.isLocal()) {
             if (mc.thePlayer == null || mc.theWorld == null) {
-                exitLocalPractice(mc, null);
+                exitLocalPractice(mc, null, false);
                 session.resetSession();
             } else if (mc.thePlayer.isDead || mc.thePlayer.getHealth() <= 0.0F) {
-                exitLocalPractice(mc, "Local Practice exited (player died).");
+                exitLocalPractice(mc, "\u00a7bLocal Practice\u00a7r exited (player died).", true);
             } else {
                 Vec3d curReal = new Vec3d(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ);
                 if (lastRealPos != null && curReal.distanceSquared(lastRealPos) > 9.0) {
-                    exitLocalPractice(mc, "Local Practice exited (server teleport).");
+                    exitLocalPractice(mc, "\u00a7bLocal Practice\u00a7r exited (server teleport).", true);
                 } else {
                     lastRealPos = curReal;
                 }
@@ -204,6 +225,20 @@ public final class KeybindHandler {
             MinecraftWorldView cacheView = new MinecraftWorldView(mc.theWorld, mc.thePlayer);
             plateIndex.prepare(cacheView, new Vec3d(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ), config.plateRange);
             plateIndex.advance(cacheView, 8192, 2_000_000L);
+        }
+        if (session.isLocal() && mc.thePlayer != null) {
+            int[] hotbarCodes = new int[9];
+            boolean[] hotbarDown = new boolean[9];
+            for (int i = 0; i < 9; i++) {
+                int c = mc.gameSettings.keyBindsHotbar[i].getKeyCode();
+                hotbarCodes[i] = c;
+                hotbarDown[i] = down(c);
+            }
+            boolean[] hotbarTriggers = hotbarGate.updateMany(hotbarCodes, hotbarDown, enabled, null);
+            for (int i = 0; i < 9; i++) {
+                if (hotbarTriggers[i]) localSelectedSlot = i;
+            }
+            mc.thePlayer.inventory.currentItem = savedRealHotbarSlot;
         }
         while (targetOntoKey.isPressed()) { }
         while (targetIntoKey.isPressed()) { }
@@ -231,19 +266,21 @@ public final class KeybindHandler {
         }
         if (pressReal) {
             cancelSearch();
-            if (session.isLocal()) exitLocalPractice(mc, null);
+            if (session.isLocal()) exitLocalPractice(mc, null, false);
             PracticeMode next = session.toggleReal(poseOf(mc.thePlayer));
             if (next == PracticeMode.REAL) {
-                feedback.show("Real Practice enabled. Right-click Emerald (slot " + config.emeraldSlot
+                feedback.show("\u00a76Real Practice\u00a7r enabled. Right-click Emerald (slot " + config.emeraldSlot
                         + ") to save, Red Dye (slot " + config.redDyeSlot + ") to return.");
+                playSound(mc, "random.orb", 1.2F);
             } else {
-                feedback.show("Real Practice disabled.");
+                feedback.show("\u00a76Real Practice\u00a7r disabled.");
+                playSound(mc, "random.orb", 0.8F);
             }
         }
         if (pressLocal) {
             cancelSearch();
             if (session.isLocal()) {
-                exitLocalPractice(mc, "Local Practice disabled.");
+                exitLocalPractice(mc, "\u00a7bLocal Practice\u00a7r disabled.", true);
             } else {
                 enterLocalPractice(mc);
             }
@@ -257,7 +294,7 @@ public final class KeybindHandler {
             boolean sneak = enabled && down(mc.gameSettings.keyBindSneak.getKeyCode());
             boolean sprint = enabled && down(mc.gameSettings.keyBindSprint.getKeyCode());
             localSim.tick(new MinecraftWorldView(mc.theWorld, mc.thePlayer), fwd, back, left, right, jump, sneak, sprint);
-            if (cameraEntity != null) cameraEntity.syncFrom(localSim);
+            if (cameraEntity != null) cameraEntity.syncPositionFrom(localSim);
         }
         if (pressOnto || pressInto || pressPlate) {
             cancelSearch();
@@ -287,7 +324,7 @@ public final class KeybindHandler {
         Vec3d currentOrigin = session.isLocal() ? localSim.position()
                 : new Vec3d(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ);
         if (!enabled || mc.theWorld != searchWorld || mc.thePlayer != searchPlayer || ticks - searchStarted > 200
-                || searchOrigin.distanceSquared(currentOrigin) > 0.25
+                || (!session.isLocal() && searchOrigin.distanceSquared(currentOrigin) > 0.25)
                 || Math.abs(mc.thePlayer.width - 0.6F) > 0.01 || Math.abs(mc.thePlayer.height - 1.8F) > 0.01) {
             cancelSearch(); if (enabled) feedback.show("Pressure plate search cancelled. Stand still and press again."); return;
         }
@@ -310,7 +347,7 @@ public final class KeybindHandler {
                 return;
             }
             localSim.teleportLocal(destination.feet);
-            if (cameraEntity != null) cameraEntity.syncFrom(localSim);
+            if (cameraEntity != null) cameraEntity.syncAllFrom(localSim);
             return;
         }
         execution.execute(destination, view, validator, ticks);
@@ -333,13 +370,14 @@ public final class KeybindHandler {
             }
         };
         cameraEntity = new LocalPracticeCameraEntity(mc.theWorld);
-        cameraEntity.syncFrom(localSim);
+        cameraEntity.syncAllFrom(localSim);
         mc.setRenderViewEntity(cameraEntity);
-        feedback.show("Local Practice enabled. Right-click Emerald (slot " + config.emeraldSlot
+        feedback.show("\u00a7bLocal Practice\u00a7r enabled. Right-click Emerald (slot " + config.emeraldSlot
                 + ") to save, Red Dye (slot " + config.redDyeSlot + ") to reset.");
+        playSound(mc, "random.orb", 1.2F);
     }
 
-    private void exitLocalPractice(Minecraft mc, String reason) {
+    private void exitLocalPractice(Minecraft mc, String reason, boolean withSound) {
         if (!session.isLocal() && cameraEntity == null && savedMovementInput == null) return;
         if (session.isLocal()) session.exit();
         if (mc.thePlayer != null) {
@@ -357,6 +395,11 @@ public final class KeybindHandler {
         renderLockActive = false;
         KeyBinding.unPressAllKeys();
         if (reason != null) feedback.show(reason);
+        if (withSound && mc.thePlayer != null) playSound(mc, "random.orb", 0.8F);
+    }
+
+    private static void playSound(Minecraft mc, String name, float pitch) {
+        mc.getSoundHandler().playSound(PositionedSoundRecord.create(new ResourceLocation(name), pitch));
     }
 
     private static Checkpoint poseOf(EntityPlayerSP p) {
