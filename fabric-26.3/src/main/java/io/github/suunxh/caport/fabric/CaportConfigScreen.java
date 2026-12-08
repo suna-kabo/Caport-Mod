@@ -45,9 +45,9 @@ public final class CaportConfigScreen extends Screen {
             b.setMessage(Component.literal(hudText()));
         }).bounds(left, top + 26, 150, 20).build());
 
-        addRenderableWidget(Button.builder(Component.literal(yawPitchText()), b -> {
-            config.includeYawPitch = !config.includeYawPitch;
-            b.setMessage(Component.literal(yawPitchText()));
+        addRenderableWidget(Button.builder(Component.literal(rangeText()), b -> {
+            config.targetRange = PracticeHudConfig.cycleTargetRange(config.targetRange);
+            b.setMessage(Component.literal(rangeText()));
         }).bounds(right, top + 26, 150, 20).build());
 
         addRenderableWidget(Button.builder(Component.literal(localColorText()), b -> {
@@ -60,18 +60,13 @@ public final class CaportConfigScreen extends Screen {
             b.setMessage(Component.literal(realColorText()));
         }).bounds(right, top + 52, 150, 20).build());
 
-        addRenderableWidget(Button.builder(Component.literal(rangeText()), b -> {
-            config.targetRange = PracticeHudConfig.cycleTargetRange(config.targetRange);
-            b.setMessage(Component.literal(rangeText()));
-        }).bounds(left, top + 78, 150, 20).build());
-
         addRenderableWidget(Button.builder(Component.literal(cooldownText()), b -> {
             config.cooldownTicks = PracticeHudConfig.cycleCooldown(config.cooldownTicks);
             b.setMessage(Component.literal(cooldownText()));
-        }).bounds(right, top + 78, 150, 20).build());
+        }).bounds(this.width / 2 - 75, top + 78, 150, 20).build());
 
         addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
-                .bounds(this.width / 2 - 100, top + 118, 200, 20).build());
+                .bounds(this.width / 2 - 100, top + 114, 200, 20).build());
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
@@ -147,5 +142,4 @@ public final class CaportConfigScreen extends Screen {
     private String realColorText() { return "Real Color: " + PracticeHudConfig.colorName(config.realHudColor); }
     private String rangeText() { return "TP Max Range: " + (int) config.targetRange; }
     private String cooldownText() { return "TP Cooldown: " + config.cooldownTicks + "t"; }
-    private String yawPitchText() { return "/tp Yaw/Pitch: " + (config.includeYawPitch ? "ON" : "OFF"); }
 }

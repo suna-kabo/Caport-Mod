@@ -4,7 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.ChatComponentText;
 
 public final class ChatFeedback {
-    public static final String PREFIX = "\u00a77[caport] \u00a7r";
+    public static final String PREFIX = "\u00a7b[Caport] \u00a7r";
     private final ModConfiguration config;
     public ChatFeedback(ModConfiguration config) { this.config = config; }
     public void show(String message) {

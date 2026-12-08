@@ -27,7 +27,6 @@ public class ModConfigurationTest {
         assertEquals(2, first.cooldownTicks);
         assertEquals(64, first.plateRange, 0);
         assertEquals(128, first.targetRange, 0);
-        assertFalse(first.onboardingShown);
         ModConfiguration second = new ModConfiguration(); second.load(file);
         assertEquals(first.commandTemplate, second.commandTemplate);
         assertFalse(second.corrected);
@@ -51,15 +50,6 @@ public class ModConfigurationTest {
         assertEquals("/tp {x} {y} {z}", config.commandTemplate);
         ModConfiguration second = new ModConfiguration(); second.load(file);
         assertFalse(second.corrected);
-    }
-
-    @Test public void onboardingNoticeSurvivesRestart() {
-        File file = new File(temp.getRoot(), "caport.cfg");
-        ModConfiguration config = new ModConfiguration(); config.load(file);
-        assertFalse(config.onboardingShown);
-        config.markOnboardingShown();
-        ModConfiguration restarted = new ModConfiguration(); restarted.load(file);
-        assertTrue(restarted.onboardingShown);
     }
 
     @Test public void legacyConfigMigratesDefaultRangeAndCooldownPreservingCustomValues() {
@@ -118,16 +108,14 @@ public class ModConfigurationTest {
         assertEquals(0.02, config.hudY, 1e-6);
         assertEquals(0x55FFFF, config.localHudColor);
         assertEquals(0xFFAA00, config.realHudColor);
-        assertFalse(config.includeYawPitch);
 
         config.emeraldSlot = 4;
-        config.redDyeSlot = 4; // collides with emeraldSlot -> resolved to 5 on save
+        config.redDyeSlot = 4;
         config.hudEnabled = false;
         config.hudX = 0.75;
         config.hudY = 0.4;
         config.localHudColor = 0x55FF55;
         config.realHudColor = 0xFF55FF;
-        config.includeYawPitch = true;
         config.save();
 
         ModConfiguration loaded = new ModConfiguration(); loaded.load(file);
@@ -138,6 +126,5 @@ public class ModConfigurationTest {
         assertEquals(0.4, loaded.hudY, 1e-6);
         assertEquals(0x55FF55, loaded.localHudColor);
         assertEquals(0xFF55FF, loaded.realHudColor);
-        assertTrue(loaded.includeYawPitch);
     }
 }

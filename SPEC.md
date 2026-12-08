@@ -11,11 +11,7 @@
 ---
 
 ## 2. Connection Notice & First-Time Onboarding
-- **Once-per-server-connection notice:** Show `"Caport loaded"` (concise, once per server/singleplayer connection). Changing lobbies, worlds, or dimensions within the same server connection must **not** re-trigger this message.
-- **First-time user onboarding (persisted in config):** On the player's first join after installing/upgrading, show a concise chat message explaining:
-  - `/caport` opens the Caport configuration menu.
-  - `/caport help` lists all Caport commands and their basic functions.
-  - Keybinds can be customized in the standard Minecraft **Options → Controls** menu.
+- **Once-per-server-connection notice & per-launch intro:** Show bright aqua `[Caport]` prefix (`Caport loaded.`) once per server/singleplayer connection; on the first connection of each game launch, include a concise intro for `/caport`, `/caport help`, and **Options → Controls**. Changing lobbies, worlds, or dimensions within the same server connection must **not** re-trigger this message.
 
 ---
 
@@ -47,17 +43,17 @@ All `/caport` commands are handled strictly client-side and **never** forwarded 
 - **Entry points:**
   1. `/caport` command
   2. Unbound-by-default Config Menu keybind
-  3. A **Caport** button placed alongside the standard Minecraft **Esc Pause Menu**
+  3. A **Caport** button placed in **Options** (accessible from the Title Screen and in-game) and alongside the standard Minecraft **Esc Pause Menu**
 - **Configurable settings (persisted in config):**
   - **Emerald slot** (default hotbar slot `1–9`, e.g. `1`)
   - **Red Dye slot** (default hotbar slot `1–9`, e.g. `2`)
   - **HUD position** (drag-and-drop repositionable directly in Config/HUD edit mode)
   - **HUD colors** (bright, distinct configurable colors for `Local Practice` and `Real Practice`)
   - **Target raycast max range** (default `128`, configurable)
-  - **TP cooldown ticks** (default `<= 4`, configurable)
-  - **Include yaw/pitch in `/tp`** (toggle + server syntax support check during implementation)
-- **Mode indicator behavior:**
-  - Entering or exiting either practice mode sends a clear chat message.
+  - **TP cooldown ticks** (default `2`, configurable)
+- **Mode indicator & audio feedback:**
+  - Entering or exiting either practice mode sends a colored chat message (`Local Practice` in aqua, `Real Practice` in gold) with a notification sound.
+  - Setting a checkpoint plays a note block bling; returning to a checkpoint plays a teleport sound.
   - Active practice mode renders a bright HUD label using **Title Case** (`Local Practice` or `Real Practice`, never ALL CAPS).
 
 ---
@@ -67,7 +63,7 @@ All `/caport` commands are handled strictly client-side and **never** forwarded 
 - **Client-Side Virtual Hotbar Overlay:**
   - Displays a virtual **Emerald** (Save Checkpoint) and virtual **Red Dye** (Return to Checkpoint) at the configured hotbar slots without touching the real server inventory or sending `HeldItemChange`.
   - **Right-click on Emerald slot:** Intercepted locally (**0 packets**); records the real player's `(X, Y, Z, yaw, pitch)`.
-  - **Right-click on Red Dye slot:** Intercepted locally (cancels native `UseItem` / `BlockPlace` packet); sends a standard `/tp` command (with yaw/pitch if enabled and supported) to return the real player to the saved checkpoint.
+  - **Right-click on Red Dye slot:** Intercepted locally (cancels native `UseItem` / `BlockPlace` packet); sends a standard `/tp {x} {y} {z}` command to return the real player to the saved checkpoint.
 - **Exit (`O` key):** Restores the normal hotbar display and native click behavior.
 
 ---

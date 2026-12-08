@@ -8,7 +8,7 @@ public final class FabricConfiguration {
     public double targetRange, plateRange, coneHalfAngle, hudX, hudY;
     public int precision, cooldownTicks, emeraldSlot, redDyeSlot, localHudColor, realHudColor;
     public String commandTemplate;
-    public boolean integerOnly, feedback, onboardingShown, hudEnabled, includeYawPitch;
+    public boolean integerOnly, feedback, hudEnabled;
     private final Path file;
     private final java.util.Properties properties = new java.util.Properties();
 
@@ -34,7 +34,6 @@ public final class FabricConfiguration {
         }
         integerOnly = flag("integerCoordinates", false);
         feedback = flag("feedbackMessages", true);
-        onboardingShown = flag("onboardingShown", false);
         commandTemplate = properties.getProperty("commandTemplate", TeleportCommandFormatter.DEFAULT_TEMPLATE);
         if (!TeleportCommandFormatter.validTemplate(commandTemplate)) commandTemplate = TeleportCommandFormatter.DEFAULT_TEMPLATE;
 
@@ -50,7 +49,6 @@ public final class FabricConfiguration {
         realHudColor = PracticeHudConfig.sanitizeColor(
                 (int) number("realHudColor", PracticeHudConfig.DEFAULT_REAL_COLOR, 0, 0xFFFFFF, true),
                 PracticeHudConfig.DEFAULT_REAL_COLOR);
-        includeYawPitch = flag("includeYawPitch", false);
 
         save();
     }
@@ -84,7 +82,6 @@ public final class FabricConfiguration {
         properties.setProperty("directCommandCooldownTicks", Integer.toString(cooldownTicks));
         properties.setProperty("integerCoordinates", Boolean.toString(integerOnly));
         properties.setProperty("feedbackMessages", Boolean.toString(feedback));
-        properties.setProperty("onboardingShown", Boolean.toString(onboardingShown));
         properties.setProperty("commandTemplate", commandTemplate);
         properties.setProperty("emeraldSlot", Integer.toString(emeraldSlot));
         properties.setProperty("redDyeSlot", Integer.toString(redDyeSlot));
@@ -93,7 +90,6 @@ public final class FabricConfiguration {
         properties.setProperty("hudY", Double.toString(hudY));
         properties.setProperty("localHudColor", Integer.toString(localHudColor));
         properties.setProperty("realHudColor", Integer.toString(realHudColor));
-        properties.setProperty("includeYawPitch", Boolean.toString(includeYawPitch));
         try {
             Files.createDirectories(file.toAbsolutePath().getParent());
             Path tmp = Files.createTempFile(file.toAbsolutePath().getParent(), "caport-", ".tmp");

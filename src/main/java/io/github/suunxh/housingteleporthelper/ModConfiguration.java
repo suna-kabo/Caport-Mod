@@ -11,7 +11,7 @@ public final class ModConfiguration {
     public double targetRange, plateRange, coneHalfAngle, hudX, hudY;
     public int precision, cooldownTicks, emeraldSlot, redDyeSlot, localHudColor, realHudColor;
     public String commandTemplate;
-    public boolean integerOnly, feedback, onboardingShown, hudEnabled, includeYawPitch, corrected;
+    public boolean integerOnly, feedback, hudEnabled, corrected;
     private Configuration savedConfig;
 
     public void load(File file) {
@@ -42,8 +42,6 @@ public final class ModConfiguration {
         }
         integerOnly = config.get("general", "integerCoordinates", false, "Floor coordinates to integers; fractional surfaces may be rejected as unsafe.").getBoolean();
         feedback = config.get("general", "feedbackMessages", true, "Show concise action feedback.").getBoolean();
-        onboardingShown = config.get("general", "onboardingShown", false,
-                "Tracks whether the first-time /caport onboarding message has been shown.").getBoolean();
         Property template = config.get("general", "commandTemplate", TeleportCommandFormatter.DEFAULT_TEMPLATE,
                 "One chat command with exactly one each of {x}, {y}, {z}. No newline or other placeholders.");
         commandTemplate = template.getString();
@@ -69,7 +67,7 @@ public final class ModConfiguration {
                 "Bright RGB color for Local Practice HUD.");
         localHudColor = PracticeHudConfig.sanitizeColor(localColorProp.getInt(PracticeHudConfig.DEFAULT_LOCAL_COLOR),
                 PracticeHudConfig.DEFAULT_LOCAL_COLOR);
-        if (localHudColor != localColorProp.getInt(PracticeHudConfig.DEFAULT_LOCAL_COLOR)) {
+        if (localColorProp.getInt(PracticeHudConfig.DEFAULT_LOCAL_COLOR) != localHudColor) {
             localColorProp.set(localHudColor);
             corrected = true;
         }
@@ -77,22 +75,12 @@ public final class ModConfiguration {
                 "Bright RGB color for Real Practice HUD.");
         realHudColor = PracticeHudConfig.sanitizeColor(realColorProp.getInt(PracticeHudConfig.DEFAULT_REAL_COLOR),
                 PracticeHudConfig.DEFAULT_REAL_COLOR);
-        if (realHudColor != realColorProp.getInt(PracticeHudConfig.DEFAULT_REAL_COLOR)) {
+        if (realColorProp.getInt(PracticeHudConfig.DEFAULT_REAL_COLOR) != realHudColor) {
             realColorProp.set(realHudColor);
             corrected = true;
         }
-        includeYawPitch = config.get("practice", "includeYawPitch", false,
-                "Include yaw and pitch in /tp checkpoint return when supported.").getBoolean();
 
         if (config.hasChanged()) config.save();
-    }
-
-    public void markOnboardingShown() {
-        if (savedConfig == null) throw new IllegalStateException("Configuration has not loaded");
-        if (onboardingShown) return;
-        onboardingShown = true;
-        savedConfig.get("general", "onboardingShown", false).set(true);
-        savedConfig.save();
     }
 
     public void save() {
@@ -108,7 +96,6 @@ public final class ModConfiguration {
 
         savedConfig.get("general", "targetBlockRange", 128.0).set(targetRange);
         savedConfig.get("general", "directCommandCooldownTicks", (double) cooldownTicks).set((double) cooldownTicks);
-        savedConfig.get("general", "onboardingShown", false).set(onboardingShown);
         savedConfig.get("practice", "emeraldSlot", PracticeHudConfig.DEFAULT_EMERALD_SLOT).set(emeraldSlot);
         savedConfig.get("practice", "redDyeSlot", PracticeHudConfig.DEFAULT_RED_DYE_SLOT).set(redDyeSlot);
         savedConfig.get("practice", "hudEnabled", true).set(hudEnabled);
@@ -116,7 +103,6 @@ public final class ModConfiguration {
         savedConfig.get("practice", "hudY", PracticeHudConfig.DEFAULT_HUD_Y).set(hudY);
         savedConfig.get("practice", "localHudColor", PracticeHudConfig.DEFAULT_LOCAL_COLOR).set(localHudColor);
         savedConfig.get("practice", "realHudColor", PracticeHudConfig.DEFAULT_REAL_COLOR).set(realHudColor);
-        savedConfig.get("practice", "includeYawPitch", false).set(includeYawPitch);
         savedConfig.save();
     }
 

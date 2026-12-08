@@ -5,13 +5,12 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PracticeSessionTest {
-    @Test public void checkpointFormatsWithAndWithoutYawPitchIndependentlyOfLocale() {
+    @Test public void checkpointFormatsTeleportCommandIndependentlyOfLocale() {
         Checkpoint cp = new Checkpoint(12.5, 64.0, -3.25, 270.0F, -15.5F);
         Locale before = Locale.getDefault();
         try {
             Locale.setDefault(Locale.GERMANY);
-            assertEquals("/tp 12.5 64 -3.25", cp.formatTeleportCommand("/tp {x} {y} {z}", 5, false, false));
-            assertEquals("/tp 12.5 64 -3.25 -90 -15.5", cp.formatTeleportCommand("/tp {x} {y} {z}", 5, false, true));
+            assertEquals("/tp 12.5 64 -3.25", cp.formatTeleportCommand("/tp {x} {y} {z}", 5, false));
         } finally {
             Locale.setDefault(before);
         }
