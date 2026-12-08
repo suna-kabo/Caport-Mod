@@ -1,86 +1,72 @@
 package io.github.suunxh.housingteleporthelper;
 
-import io.github.suunxh.housingteleporthelper.core.CommandDelivery;
-import io.github.suunxh.housingteleporthelper.core.PracticeHudConfig;
-import io.github.suunxh.housingteleporthelper.core.TeleportCommandFormatter;
-import net.minecraftforge.common.config.Configuration;
-import net.minecraftforge.common.config.Property;
+import io.github.suunxh.housingteleporthelper.core.*;
+import net.minecraftforge.common.config.*;
 import java.io.File;
 
-public final class ModConfiguration {
+public final class ModConfiguration implements CaportEngine.ConfigView {
     public double targetRange, plateRange, coneHalfAngle, hudX, hudY;
     public int precision, cooldownTicks, emeraldSlot, redDyeSlot, localHudColor, realHudColor;
     public String commandTemplate;
     public boolean integerOnly, feedback, hudEnabled, corrected;
     private Configuration savedConfig;
 
+    @Override public double targetRange() { return targetRange; }
+    @Override public double plateRange() { return plateRange; }
+    @Override public double coneHalfAngle() { return coneHalfAngle; }
+    @Override public int precision() { return precision; }
+    @Override public int cooldownTicks() { return cooldownTicks; }
+    @Override public boolean integerOnly() { return integerOnly; }
+    @Override public String commandTemplate() { return commandTemplate; }
+    @Override public int emeraldSlot() { return emeraldSlot; }
+    @Override public int redDyeSlot() { return redDyeSlot; }
+    @Override public boolean corrected() { return corrected; }
+
     public void load(File file) {
-        Configuration config = new Configuration(file);
-        savedConfig = config;
-        config.load();
-        targetRange = bounded(config, "targetBlockRange", 128, 1, 256, "Dedicated targeting ray length; does not change interaction reach.");
-        Property rangeVersion = config.get("general", "targetRangeDefaultsVersion", 0, "Internal target-range default migration version.");
-        if (rangeVersion.getInt() < 1) {
-            if (targetRange == 100.0) {
-                targetRange = 128.0;
-                config.get("general", "targetBlockRange", targetRange).set(targetRange);
-            }
-            rangeVersion.set(1);
+        Configuration c = savedConfig = new Configuration(file);
+        c.load();
+        targetRange = bounded(c, "general", "targetBlockRange", 128, 1, 256, "Dedicated targeting ray length; does not change interaction reach.");
+        Property rv = c.get("general", "targetRangeDefaultsVersion", 0, "Internal target-range default migration version.");
+        if (rv.getInt() < 1) {
+            if (targetRange == 100.0) { targetRange = 128.0; c.get("general", "targetBlockRange", 128.0).set(128.0); }
+            rv.set(1);
         }
-        plateRange = bounded(config, "pressurePlateRange", 64, 1, 64, "Maximum three-dimensional search distance (hard cap 64).");
-        coneHalfAngle = bounded(config, "pressurePlateConeHalfAngle", 30, 1, 89, "Horizontal cone half-angle in degrees; never includes blocks behind you.");
-        precision = (int) bounded(config, "coordinatePrecision", 5, 0, 8, "Decimal places, 0 through 8. Rounded destinations are revalidated.");
-        cooldownTicks = (int) bounded(config, "directCommandCooldownTicks", CommandDelivery.DEFAULT_COOLDOWN_TICKS, 0, 1200,
-                "Shared block/plate direct-command cooldown; 2 ticks = about 0.1 seconds.");
-        Property cooldownVersion = config.get("general", "cooldownDefaultsVersion", 0, "Internal cooldown-default migration version.");
-        if (cooldownVersion.getInt() < 2) {
-            if ((cooldownVersion.getInt() == 0 && cooldownTicks == 20) || cooldownTicks == 4) {
+        plateRange = bounded(c, "general", "pressurePlateRange", 64, 1, 64, "Maximum three-dimensional search distance (hard cap 64).");
+        coneHalfAngle = bounded(c, "general", "pressurePlateConeHalfAngle", 30, 1, 89, "Horizontal cone half-angle in degrees; never includes blocks behind you.");
+        precision = (int) bounded(c, "general", "coordinatePrecision", 5, 0, 8, "Decimal places, 0 through 8. Rounded destinations are revalidated.");
+        cooldownTicks = (int) bounded(c, "general", "directCommandCooldownTicks", CommandDelivery.DEFAULT_COOLDOWN_TICKS, 0, 1200, "Shared block/plate direct-command cooldown.");
+        Property cv = c.get("general", "cooldownDefaultsVersion", 0, "Internal cooldown-default migration version.");
+        if (cv.getInt() < 2) {
+            if ((cv.getInt() == 0 && cooldownTicks == 20) || cooldownTicks == 4) {
                 cooldownTicks = CommandDelivery.DEFAULT_COOLDOWN_TICKS;
-                config.get("general", "directCommandCooldownTicks", (double) cooldownTicks).set((double) cooldownTicks);
+                c.get("general", "directCommandCooldownTicks", (double) cooldownTicks).set((double) cooldownTicks);
             }
-            cooldownVersion.set(2);
+            cv.set(2);
         }
-        integerOnly = config.get("general", "integerCoordinates", false, "Floor coordinates to integers; fractional surfaces may be rejected as unsafe.").getBoolean();
-        feedback = config.get("general", "feedbackMessages", true, "Show concise action feedback.").getBoolean();
-        Property template = config.get("general", "commandTemplate", TeleportCommandFormatter.DEFAULT_TEMPLATE,
-                "One chat command with exactly one each of {x}, {y}, {z}. No newline or other placeholders.");
-        commandTemplate = template.getString();
-        if (!TeleportCommandFormatter.validTemplate(commandTemplate)) {
-            commandTemplate = TeleportCommandFormatter.DEFAULT_TEMPLATE; template.set(commandTemplate); corrected = true;
+        integerOnly = c.get("general", "integerCoordinates", false, "Floor coordinates to integers; fractional surfaces may be rejected as unsafe.").getBoolean();
+        feedback = c.get("general", "feedbackMessages", true, "Show concise action feedback.").getBoolean();
+        Property tpl = c.get("general", "commandTemplate", TeleportCommandFormatter.DEFAULT_TEMPLATE, "One chat command with exactly one each of {x}, {y}, {z}.");
+        if (!TeleportCommandFormatter.validTemplate(commandTemplate = tpl.getString())) {
+            commandTemplate = TeleportCommandFormatter.DEFAULT_TEMPLATE; tpl.set(commandTemplate); corrected = true;
         }
+        emeraldSlot = (int) bounded(c, "practice", "emeraldSlot", PracticeHudConfig.DEFAULT_EMERALD_SLOT, 1, 9, "Virtual hotbar slot (1-9) for Emerald checkpoint save.");
+        int rawRed = (int) bounded(c, "practice", "redDyeSlot", PracticeHudConfig.DEFAULT_RED_DYE_SLOT, 1, 9, "Virtual hotbar slot (1-9) for Red Dye checkpoint return.");
+        if ((redDyeSlot = PracticeHudConfig.resolveDistinctSlot(rawRed, emeraldSlot)) != rawRed) {
+            c.get("practice", "redDyeSlot", redDyeSlot).set(redDyeSlot); corrected = true;
+        }
+        hudEnabled = c.get("practice", "hudEnabled", true, "Show practice mode HUD overlay.").getBoolean();
+        hudX = bounded(c, "practice", "hudX", PracticeHudConfig.DEFAULT_HUD_X, 0.0, 1.0, "Normalized horizontal HUD position.");
+        hudY = bounded(c, "practice", "hudY", PracticeHudConfig.DEFAULT_HUD_Y, 0.0, 1.0, "Normalized vertical HUD position.");
+        localHudColor = sanitizeColorProp(c, "localHudColor", PracticeHudConfig.DEFAULT_LOCAL_COLOR);
+        realHudColor = sanitizeColorProp(c, "realHudColor", PracticeHudConfig.DEFAULT_REAL_COLOR);
+        if (c.hasChanged()) c.save();
+    }
 
-        emeraldSlot = (int) bounded(config, "practice", "emeraldSlot", PracticeHudConfig.DEFAULT_EMERALD_SLOT, 1, 9,
-                "Default virtual hotbar slot (1-9) for Emerald checkpoint save.");
-        int rawRedSlot = (int) bounded(config, "practice", "redDyeSlot", PracticeHudConfig.DEFAULT_RED_DYE_SLOT, 1, 9,
-                "Default virtual hotbar slot (1-9) for Red Dye checkpoint return.");
-        redDyeSlot = PracticeHudConfig.resolveDistinctSlot(rawRedSlot, emeraldSlot);
-        if (redDyeSlot != rawRedSlot) {
-            config.get("practice", "redDyeSlot", redDyeSlot).set(redDyeSlot);
-            corrected = true;
-        }
-        hudEnabled = config.get("practice", "hudEnabled", true, "Show practice mode HUD overlay.").getBoolean();
-        hudX = bounded(config, "practice", "hudX", PracticeHudConfig.DEFAULT_HUD_X, 0.0, 1.0,
-                "Normalized horizontal HUD position (0.0 - 1.0).");
-        hudY = bounded(config, "practice", "hudY", PracticeHudConfig.DEFAULT_HUD_Y, 0.0, 1.0,
-                "Normalized vertical HUD position (0.0 - 1.0).");
-        Property localColorProp = config.get("practice", "localHudColor", PracticeHudConfig.DEFAULT_LOCAL_COLOR,
-                "Bright RGB color for Local Practice HUD.");
-        localHudColor = PracticeHudConfig.sanitizeColor(localColorProp.getInt(PracticeHudConfig.DEFAULT_LOCAL_COLOR),
-                PracticeHudConfig.DEFAULT_LOCAL_COLOR);
-        if (localColorProp.getInt(PracticeHudConfig.DEFAULT_LOCAL_COLOR) != localHudColor) {
-            localColorProp.set(localHudColor);
-            corrected = true;
-        }
-        Property realColorProp = config.get("practice", "realHudColor", PracticeHudConfig.DEFAULT_REAL_COLOR,
-                "Bright RGB color for Real Practice HUD.");
-        realHudColor = PracticeHudConfig.sanitizeColor(realColorProp.getInt(PracticeHudConfig.DEFAULT_REAL_COLOR),
-                PracticeHudConfig.DEFAULT_REAL_COLOR);
-        if (realColorProp.getInt(PracticeHudConfig.DEFAULT_REAL_COLOR) != realHudColor) {
-            realColorProp.set(realHudColor);
-            corrected = true;
-        }
-
-        if (config.hasChanged()) config.save();
+    private int sanitizeColorProp(Configuration c, String key, int def) {
+        Property p = c.get("practice", key, def, "Bright RGB color for practice HUD.");
+        int raw = p.getInt(def), clean = PracticeHudConfig.sanitizeColor(raw, def);
+        if (raw != clean) { p.set(clean); corrected = true; }
+        return clean;
     }
 
     public void save() {
@@ -93,7 +79,6 @@ public final class ModConfiguration {
         hudY = PracticeHudConfig.clampNormalized(hudY, PracticeHudConfig.DEFAULT_HUD_Y);
         localHudColor = PracticeHudConfig.sanitizeColor(localHudColor, PracticeHudConfig.DEFAULT_LOCAL_COLOR);
         realHudColor = PracticeHudConfig.sanitizeColor(realHudColor, PracticeHudConfig.DEFAULT_REAL_COLOR);
-
         savedConfig.get("general", "targetBlockRange", 128.0).set(targetRange);
         savedConfig.get("general", "directCommandCooldownTicks", (double) cooldownTicks).set((double) cooldownTicks);
         savedConfig.get("practice", "emeraldSlot", PracticeHudConfig.DEFAULT_EMERALD_SLOT).set(emeraldSlot);
@@ -106,20 +91,15 @@ public final class ModConfiguration {
         savedConfig.save();
     }
 
-    private double bounded(Configuration config, String name, double fallback, double min, double max, String description) {
-        return bounded(config, "general", name, fallback, min, max, description);
-    }
-
-    private double bounded(Configuration config, String category, String name, double fallback, double min, double max, String description) {
-        Property property = config.get(category, name, fallback, description);
-        double value = property.getDouble(fallback);
+    private double bounded(Configuration c, String cat, String name, double def, double min, double max, String desc) {
+        Property p = c.get(cat, name, def, desc);
+        double v = p.getDouble(def);
         boolean integral = name.equals("coordinatePrecision") || name.equals("directCommandCooldownTicks")
                 || name.equals("emeraldSlot") || name.equals("redDyeSlot");
-        if (!Double.isFinite(value) || value < min || value > max || (integral && value != Math.floor(value))) {
-            property.set(fallback); corrected = true; return fallback;
+        if (!Double.isFinite(v) || v < min || v > max || (integral && v != Math.floor(v))) {
+            p.set(def); corrected = true; return def;
         }
-        try { Double.parseDouble(property.getString()); }
-        catch (NumberFormatException e) { property.set(fallback); corrected = true; }
-        return value;
+        try { Double.parseDouble(p.getString()); } catch (NumberFormatException e) { p.set(def); corrected = true; }
+        return v;
     }
 }

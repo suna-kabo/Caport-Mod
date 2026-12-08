@@ -9,6 +9,13 @@ class FakeWorld implements WorldView {
     final Set<String> ladders = new HashSet<String>();
     final Set<String> lowerDoors = new HashSet<String>();
     final Set<String> cobwebs = new HashSet<String>();
+    final Set<String> slime = new HashSet<String>();
+    final Set<String> honey = new HashSet<String>();
+    final Set<String> water = new HashSet<String>();
+    final Set<String> lava = new HashSet<String>();
+    final Map<String, Float> friction = new HashMap<String, Float>();
+    final Map<String, Float> speed = new HashMap<String, Float>();
+    final Map<String, Float> jump = new HashMap<String, Float>();
     final Set<String> decorations = new HashSet<String>();
     final Map<String, List<Box>> selections = new HashMap<String, List<Box>>();
     final Map<String, Vec3d> signSupports = new HashMap<String, Vec3d>();
@@ -29,6 +36,13 @@ class FakeWorld implements WorldView {
     @Override public boolean isLadder(int x, int y, int z) { return ladders.contains(key(x, y, z)); }
     @Override public boolean isLowerDoor(int x, int y, int z) { return lowerDoors.contains(key(x, y, z)); }
     @Override public boolean isCobweb(int x, int y, int z) { return cobwebs.contains(key(x, y, z)); }
+    @Override public float blockSlipperiness(int x, int y, int z) { Float f = friction.get(key(x, y, z)); return f != null ? f : 0.6F; }
+    @Override public float blockSpeedFactor(int x, int y, int z) { Float f = speed.get(key(x, y, z)); return f != null ? f : 1.0F; }
+    @Override public float blockJumpFactor(int x, int y, int z) { Float f = jump.get(key(x, y, z)); return f != null ? f : 1.0F; }
+    @Override public boolean isSlime(int x, int y, int z) { return slime.contains(key(x, y, z)); }
+    @Override public boolean isHoney(int x, int y, int z) { return honey.contains(key(x, y, z)); }
+    @Override public boolean isWater(int x, int y, int z) { return water.contains(key(x, y, z)); }
+    @Override public boolean isLava(int x, int y, int z) { return lava.contains(key(x, y, z)); }
     @Override public boolean isClimbable(int x, int y, int z) { return climbables.contains(key(x, y, z)); }
     @Override public boolean isTargetDecoration(int x, int y, int z) { return decorations.contains(key(x, y, z)); }
     @Override public boolean isTargetPresent(int x, int y, int z) {

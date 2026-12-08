@@ -135,4 +135,87 @@ public class LocalPracticeSimulatorTest {
         sim.tick(w, false, false, false, false, false, true, false);
         assertEquals("Sneaking on ladder should hold position", climbedY, sim.y(), 1e-6);
     }
+
+    @Test public void slimeBouncesUnlessSneaking() {
+        FakeWorld w = new FakeWorld().solid(0, 63, 0);
+        w.slime.add(w.key(0, 63, 0));
+        LocalPracticeSimulator sim = new LocalPracticeSimulator();
+        sim.resetTo(new Checkpoint(0.5, 68.0, 0.5, 0.0F, 0.0F));
+        double peakAfterBounce = 64.0;
+        for (int i = 0; i < 30; i++) {
+            sim.tick(w, false, false, false, false, false, false, false);
+            if (i > 6 && sim.y() > peakAfterBounce) peakAfterBounce = sim.y();
+        }
+        assertTrue("Falling onto slime must bounce above floor: " + peakAfterBounce, peakAfterBounce > 65.0);
+
+        sim.resetTo(new Checkpoint(0.5, 68.0, 0.5, 0.0F, 0.0F));
+        for (int i = 0; i < 20; i++) sim.tick(w, false, false, false, false, false, true, false);
+        assertEquals(64.0, sim.y(), 1e-6);
+    }
+
+    @Test public void icePreservesMomentumWhileSoulSandSlowsAndCobwebTraps() {
+        FakeWorld ice = flatFloor(0, 0, 0, 15);
+        for (int z = 0; z <= 15; z++) ice.friction.put(ice.key(0, 63, z), 0.98F);
+        FakeWorld stone = flatFloor(0, 0, 0, 15);
+        LocalPracticeSimulator sIce = new LocalPracticeSimulator(), sStone = new LocalPracticeSimulator();
+        sIce.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), ice);
+        sStone.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), stone);
+        for (int i = 0; i < 10; i++) {
+            sIce.tick(ice, true, false, false, false, false, false, true);
+            sStone.tick(stone, true, false, false, false, false, false, true);
+        }
+        double iceSpeedBeforeCoast = sIce.z();
+        double stoneSpeedBeforeCoast = sStone.z();
+        for (int i = 0; i < 10; i++) {
+            sIce.tick(ice, false, false, false, false, false, false, false);
+            sStone.tick(stone, false, false, false, false, false, false, false);
+        }
+        assertTrue("Ice coasting must carry much farther than stone",
+                (sIce.z() - iceSpeedBeforeCoast) > (sStone.z() - stoneSpeedBeforeCoast) * 2.0);
+
+        FakeWorld sand = flatFloor(0, 0, 0, 5);
+        for (int z = 0; z <= 5; z++) {
+            sand.shape(0, 63, z, new Box(0, 63, z, 1, 63.875, z + 1));
+            sand.speed.put(sand.key(0, 63, z), 0.4F);
+        }
+        LocalPracticeSimulator sSand = new LocalPracticeSimulator(), sDry = new LocalPracticeSimulator();
+        sSand.resetTo(new Checkpoint(0.5, 63.875, 0.5, 0.0F, 0.0F), sand);
+        sDry.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), stone);
+        for (int i = 0; i < 10; i++) {
+            sSand.tick(sand, true, false, false, false, false, false, false);
+            sDry.tick(stone, true, false, false, false, false, false, false);
+        }
+        assertTrue("Soul sand must slow sustained walking vs stone", sSand.z() - 0.5 < (sDry.z() - 0.5) * 0.75);
+
+        FakeWorld web = flatFloor(0, 0, 0, 3);
+        web.cobwebs.add(web.key(0, 64, 0));
+        LocalPracticeSimulator sWeb = new LocalPracticeSimulator();
+        sWeb.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), web);
+        sWeb.tick(web, true, false, false, false, false, false, false);
+        assertTrue("Cobweb must slow horizontal speed strongly", sWeb.z() - 0.5 < 0.05);
+    }
+
+    @Test public void waterBuoyancyLavaDragAndHoneyJumpFactorWork() {
+        FakeWorld pool = flatFloor(0, 0, 0, 1);
+        for (int y = 64; y <= 67; y++) pool.water.add(pool.key(0, y, 0));
+        LocalPracticeSimulator sim = new LocalPracticeSimulator();
+        sim.resetTo(new Checkpoint(0.5, 64.5, 0.5, 0.0F, 0.0F), pool);
+        for (int i = 0; i < 15; i++) sim.tick(pool, false, false, false, false, true, false, false);
+        assertTrue("Holding jump in water must swim upward", sim.y() > 65.2);
+
+        FakeWorld lava = flatFloor(0, 0, 0, 1);
+        for (int y = 64; y <= 66; y++) lava.lava.add(lava.key(0, y, 0));
+        LocalPracticeSimulator sLava = new LocalPracticeSimulator();
+        sLava.resetTo(new Checkpoint(0.5, 66.0, 0.5, 0.0F, 0.0F), lava);
+        for (int i = 0; i < 5; i++) sLava.tick(lava, false, false, false, false, false, false, false);
+        assertTrue("Lava slows fall compared to air", sLava.y() > 65.5);
+
+        FakeWorld honey = new FakeWorld().solid(0, 63, 0);
+        honey.honey.add(honey.key(0, 63, 0));
+        honey.jump.put(honey.key(0, 63, 0), 0.5F);
+        LocalPracticeSimulator sHoney = new LocalPracticeSimulator();
+        sHoney.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), honey);
+        sHoney.tick(honey, false, false, false, false, true, false, false);
+        assertTrue("Honey 0.5 jump factor must roughly halve initial jump height", sHoney.y() < 64.25);
+    }
 }

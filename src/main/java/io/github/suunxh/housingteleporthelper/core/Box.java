@@ -6,57 +6,19 @@ public final class Box {
         this.minX = minX; this.minY = minY; this.minZ = minZ;
         this.maxX = maxX; this.maxY = maxY; this.maxZ = maxZ;
     }
-    public boolean containsHorizontal(double x, double z) {
-        return x >= minX && x <= maxX && z >= minZ && z <= maxZ;
-    }
-    public boolean intersects(Box b) {
-        return maxX > b.minX && minX < b.maxX && maxY > b.minY && minY < b.maxY
-                && maxZ > b.minZ && minZ < b.maxZ;
-    }
-
-    public Box offset(double dx, double dy, double dz) {
-        return new Box(minX + dx, minY + dy, minZ + dz, maxX + dx, maxY + dy, maxZ + dz);
-    }
-
+    public boolean containsHorizontal(double x, double z) { return x >= minX && x <= maxX && z >= minZ && z <= maxZ; }
+    public boolean intersects(Box b) { return maxX > b.minX && minX < b.maxX && maxY > b.minY && minY < b.maxY && maxZ > b.minZ && minZ < b.maxZ; }
+    public Box offset(double dx, double dy, double dz) { return new Box(minX + dx, minY + dy, minZ + dz, maxX + dx, maxY + dy, maxZ + dz); }
     public Box expand(double dx, double dy, double dz) {
-        return new Box(
-                dx < 0 ? minX + dx : minX, dy < 0 ? minY + dy : minY, dz < 0 ? minZ + dz : minZ,
+        return new Box(dx < 0 ? minX + dx : minX, dy < 0 ? minY + dy : minY, dz < 0 ? minZ + dz : minZ,
                 dx > 0 ? maxX + dx : maxX, dy > 0 ? maxY + dy : maxY, dz > 0 ? maxZ + dz : maxZ);
     }
-
-    public double clipX(Box other, double dx) {
-        if (other.maxY <= minY || other.minY >= maxY || other.maxZ <= minZ || other.minZ >= maxZ) return dx;
-        if (dx > 0.0 && other.maxX <= minX) {
-            double gap = minX - other.maxX;
-            if (gap < dx) dx = gap;
-        } else if (dx < 0.0 && other.minX >= maxX) {
-            double gap = maxX - other.minX;
-            if (gap > dx) dx = gap;
-        }
-        return dx;
-    }
-
-    public double clipY(Box other, double dy) {
-        if (other.maxX <= minX || other.minX >= maxX || other.maxZ <= minZ || other.minZ >= maxZ) return dy;
-        if (dy > 0.0 && other.maxY <= minY) {
-            double gap = minY - other.maxY;
-            if (gap < dy) dy = gap;
-        } else if (dy < 0.0 && other.minY >= maxY) {
-            double gap = maxY - other.minY;
-            if (gap > dy) dy = gap;
-        }
-        return dy;
-    }
-
-    public double clipZ(Box other, double dz) {
-        if (other.maxX <= minX || other.minX >= maxX || other.maxY <= minY || other.minY >= maxY) return dz;
-        if (dz > 0.0 && other.maxZ <= minZ) {
-            double gap = minZ - other.maxZ;
-            if (gap < dz) dz = gap;
-        } else if (dz < 0.0 && other.minZ >= maxZ) {
-            double gap = maxZ - other.minZ;
-            if (gap > dz) dz = gap;
-        }
-        return dz;
+    public double clipX(Box o, double dx) { return (o.maxY <= minY || o.minY >= maxY || o.maxZ <= minZ || o.minZ >= maxZ) ? dx : clip(o.minX, o.maxX, minX, maxX, dx); }
+    public double clipY(Box o, double dy) { return (o.maxX <= minX || o.minX >= maxX || o.maxZ <= minZ || o.minZ >= maxZ) ? dy : clip(o.minY, o.maxY, minY, maxY, dy); }
+    public double clipZ(Box o, double dz) { return (o.maxX <= minX || o.minX >= maxX || o.maxY <= minY || o.minY >= maxY) ? dz : clip(o.minZ, o.maxZ, minZ, maxZ, dz); }
+    private static double clip(double oMin, double oMax, double min, double max, double d) {
+        if (d > 0.0 && oMax <= min) return Math.min(d, min - oMax);
+        if (d < 0.0 && oMin >= max) return Math.max(d, max - oMin);
+        return d;
     }
 }

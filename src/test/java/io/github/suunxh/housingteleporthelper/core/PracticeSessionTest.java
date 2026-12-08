@@ -44,4 +44,89 @@ public class PracticeSessionTest {
         assertEquals(PracticeMode.NONE, session.mode());
         assertEquals(PracticeSession.VirtualAction.NONE, session.actionForHotbarSlot(0, 1, 2));
     }
+
+    @Test public void checkpointSavePlaysSoundInBothModesAndRealTpPlaysNoModSound() {
+        CaportEngine engine = new CaportEngine();
+        FakeHost host = new FakeHost();
+        host.actionsDown = new boolean[] { false, false, false, false, true, false };
+        engine.endTick(host); // enable Real mode
+        host.actionsDown = new boolean[6];
+        engine.endTick(host);
+        assertEquals(java.util.Collections.singletonList(CaportEngine.Sound.MODE_ON), host.sounds);
+
+        host.sounds.clear();
+        host.hotbarSlot = 0; // Emerald
+        assertTrue(engine.handleRightClick(host));
+        assertEquals(java.util.Collections.singletonList(CaportEngine.Sound.SAVE), host.sounds);
+
+        host.sounds.clear();
+        host.hotbarSlot = 1; // Red Dye (Real TP -> command sent, NO mod sound)
+        assertTrue(engine.handleRightClick(host));
+        assertTrue(host.sounds.isEmpty());
+        assertEquals(1, host.commands.size());
+
+        host.actionsDown = new boolean[] { false, false, false, false, false, true };
+        engine.endTick(host); // switch to Local mode
+        host.actionsDown = new boolean[6];
+        engine.endTick(host);
+        host.sounds.clear();
+
+        assertTrue(engine.handleRightClick(host)); // Emerald in Local
+        assertEquals(java.util.Collections.singletonList(CaportEngine.Sound.SAVE), host.sounds);
+
+        host.sounds.clear();
+        assertTrue(engine.handleMouseWheel(-1)); // Move virtual hotbar 0 -> 1 (Red Dye)
+        assertTrue(engine.handleRightClick(host));
+        assertEquals(java.util.Collections.singletonList(CaportEngine.Sound.LOCAL_TP), host.sounds);
+    }
+
+    private static final class FakeHost implements CaportEngine.Host, CaportEngine.ConfigView {
+        final java.util.List<CaportEngine.Sound> sounds = new java.util.ArrayList<CaportEngine.Sound>();
+        final java.util.List<String> commands = new java.util.ArrayList<String>();
+        final FakeWorld world = new FakeWorld().solid(0, 63, 0);
+        final Object player = new Object(), conn = new Object();
+        boolean[] actionsDown = new boolean[6];
+        int hotbarSlot;
+
+        @Override public CaportEngine.ConfigView config() { return this; }
+        @Override public double targetRange() { return 128; }
+        @Override public double plateRange() { return 64; }
+        @Override public double coneHalfAngle() { return 30; }
+        @Override public int precision() { return 5; }
+        @Override public int cooldownTicks() { return 0; }
+        @Override public boolean integerOnly() { return false; }
+        @Override public String commandTemplate() { return "/tp {x} {y} {z}"; }
+        @Override public int emeraldSlot() { return 1; }
+        @Override public int redDyeSlot() { return 2; }
+        @Override public boolean corrected() { return false; }
+        @Override public Object worldKey() { return world; }
+        @Override public Object playerKey() { return player; }
+        @Override public Object connectionKey() { return conn; }
+        @Override public boolean isInGameFocus() { return true; }
+        @Override public boolean hasScreen() { return false; }
+        @Override public WorldView createWorldView() { return world; }
+        @Override public Checkpoint realPose() { return new Checkpoint(0.5, 64, 0.5, 0, 0); }
+        @Override public Vec3d realEye() { return new Vec3d(0.5, 65.62, 0.5); }
+        @Override public Vec3d realLook() { return new Vec3d(0, 0, 1); }
+        @Override public Vec3d realPos() { return new Vec3d(0.5, 64, 0.5); }
+        @Override public float realYaw() { return 0; }
+        @Override public float playerWidth() { return 0.6F; }
+        @Override public float playerHeight() { return 1.8F; }
+        @Override public boolean isDead() { return false; }
+        @Override public boolean checkAndClearServerTeleport() { return false; }
+        @Override public int realHotbarSlot() { return hotbarSlot; }
+        @Override public void setRealHotbarSlot(int slot) { hotbarSlot = slot; }
+        @Override public int[] keyCodes(boolean hotbar) { return hotbar ? new int[] {2,3,4,5,6,7,8,9,10} : new int[] {35,36,44,25,24,23}; }
+        @Override public boolean[] keysDown(boolean hotbar) { return hotbar ? new boolean[9] : actionsDown; }
+        @Override public int moveMask() { return 0; }
+        @Override public void onWorldChanged(Object newWorld) { }
+        @Override public void onEnterLocal() { }
+        @Override public void onExitLocal() { }
+        @Override public void syncLocalCamera(boolean positionOnly) { }
+        @Override public void openConfigScreen() { }
+        @Override public void sendCommand(String command) { commands.add(command); }
+        @Override public void message(PracticeMode tag, String text, boolean green) { }
+        @Override public void messageModeToggle(PracticeMode mode, String tail) { }
+        @Override public void playSound(CaportEngine.Sound sound) { sounds.add(sound); }
+    }
 }

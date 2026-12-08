@@ -3,232 +3,149 @@ package io.github.suunxh.housingteleporthelper.core;
 import java.util.*;
 
 public final class DestinationValidator {
-    private static final double EPSILON = 1e-7;
+    private static final double EPS = 1e-7;
     private final double width, height;
     public DestinationValidator(double width, double height) { this.width = width; this.height = height; }
 
-    /** Standing/climbing destination only (no raw block fallback). */
-    public Destination ontoBlock(WorldView world, int x, int y, int z) {
-        if (!validRawTarget(world, x, y, z)) return null;
-        return preferredTarget(world, x, y, z);
-    }
-
-    /** Prefer a standing/climbing destination; otherwise request the aimed cell. */
-    public Destination targetBlock(WorldView world, int x, int y, int z) {
-        Destination preferred = ontoBlock(world, x, y, z);
-        return preferred != null ? preferred : rawTarget(world, x, y, z);
-    }
-
-    private Destination preferredTarget(WorldView world, int x, int y, int z) {
-        // Ladders have a real upper edge; vines do not. The existing narrow
-        // surface offsets keep the player's body clear of an attached wall.
-        if (world.isLadder(x, y, z)) return standingOn(world, x, y, z, false);
-        // Both door halves select the upper half's actual collision surface.
-        if (world.isLowerDoor(x, y, z)) return standingOn(world, x, y + 1, z, false);
-        if (world.isCobweb(x, y, z)) {
+    public Destination ontoBlock(WorldView w, int x, int y, int z) {
+        if (!validRaw(w, x, y, z)) return null;
+        if (w.isLadder(x, y, z)) return standingOn(w, x, y, z, false);
+        if (w.isLowerDoor(x, y, z)) return standingOn(w, x, y + 1, z, false);
+        if (w.isCobweb(x, y, z) || w.isClimbable(x, y, z)) {
             Vec3d feet = new Vec3d(x + 0.5, y, z + 0.5);
-            return hasBodyClearance(world, feet)
-                    ? new Destination(x, y, z, false, feet, Destination.Kind.COBWEB) : null;
+            return hasClearance(w, feet) ? new Destination(x, y, z, false, feet,
+                    w.isCobweb(x, y, z) ? Destination.Kind.COBWEB : Destination.Kind.CLIMBABLE) : null;
         }
-        if (world.isClimbable(x, y, z)) {
-            Vec3d feet = new Vec3d(x + 0.5, y, z + 0.5);
-            return hasBodyClearance(world, feet)
-                    ? new Destination(x, y, z, false, feet, Destination.Kind.CLIMBABLE) : null;
-        }
-        boolean plate = world.isPressurePlate(x, y, z);
-        return standingOn(world, x, y, z, plate);
+        return standingOn(w, x, y, z, w.isPressurePlate(x, y, z));
     }
 
-    public Destination rawTarget(WorldView world, int x, int y, int z) {
-        return validRawTarget(world, x, y, z)
-                ? new Destination(x, y, z, false, new Vec3d(x + 0.5, y, z + 0.5), Destination.Kind.RAW) : null;
+    public Destination targetBlock(WorldView w, int x, int y, int z) {
+        Destination d = ontoBlock(w, x, y, z);
+        return d != null ? d : rawTarget(w, x, y, z);
     }
 
-    private boolean validRawTarget(WorldView world, int x, int y, int z) {
-        return y >= world.minY() && y < world.maxY() && world.isGeometryLoaded(x, y, z)
-                && world.isTargetPresent(x, y, z);
+    public Destination rawTarget(WorldView w, int x, int y, int z) {
+        return validRaw(w, x, y, z) ? new Destination(x, y, z, false, new Vec3d(x + 0.5, y, z + 0.5), Destination.Kind.RAW) : null;
     }
 
-    public boolean unchanged(WorldView world, Destination destination) {
-        Destination current = destination.pressurePlate
-                ? standingOn(world, destination.blockX, destination.blockY, destination.blockZ, true)
-                : destination.kind == Destination.Kind.RAW
-                ? rawTarget(world, destination.blockX, destination.blockY, destination.blockZ)
-                : ontoBlock(world, destination.blockX, destination.blockY, destination.blockZ);
-        return current != null && current.kind == destination.kind
-                && current.feet.distanceSquared(destination.feet) <= 1e-10;
+    private boolean validRaw(WorldView w, int x, int y, int z) {
+        return y >= w.minY() && y < w.maxY() && w.isGeometryLoaded(x, y, z) && w.isTargetPresent(x, y, z);
     }
 
-    public boolean acceptsCoordinates(WorldView world, Destination destination, Vec3d feet) {
+    public boolean unchanged(WorldView w, Destination d) {
+        Destination c = d.pressurePlate ? standingOn(w, d.blockX, d.blockY, d.blockZ, true)
+                : d.kind == Destination.Kind.RAW ? rawTarget(w, d.blockX, d.blockY, d.blockZ)
+                : ontoBlock(w, d.blockX, d.blockY, d.blockZ);
+        return c != null && c.kind == d.kind && c.feet.distanceSquared(d.feet) <= 1e-10;
+    }
+
+    public boolean acceptsCoordinates(WorldView w, Destination d, Vec3d feet) {
         if (!Double.isFinite(feet.x) || !Double.isFinite(feet.y) || !Double.isFinite(feet.z)
-                || Vec3d.floor(feet.x) != destination.blockX || Vec3d.floor(feet.z) != destination.blockZ) return false;
-        switch (destination.kind) {
-            case COBWEB:
-                return Vec3d.floor(feet.y) == destination.blockY
-                        && world.isCobweb(destination.blockX, destination.blockY, destination.blockZ)
-                        && hasBodyClearance(world, feet);
-            case CLIMBABLE:
-                return Vec3d.floor(feet.y) == destination.blockY
-                        && world.isClimbable(destination.blockX, destination.blockY, destination.blockZ)
-                        && hasBodyClearance(world, feet);
-            case RAW:
-                return feet.y == destination.blockY
-                        && validRawTarget(world, destination.blockX, destination.blockY, destination.blockZ);
-            default:
-                return isSafeAt(world, feet);
+                || Vec3d.floor(feet.x) != d.blockX || Vec3d.floor(feet.z) != d.blockZ) return false;
+        switch (d.kind) {
+            case COBWEB: return Vec3d.floor(feet.y) == d.blockY && w.isCobweb(d.blockX, d.blockY, d.blockZ) && hasClearance(w, feet);
+            case CLIMBABLE: return Vec3d.floor(feet.y) == d.blockY && w.isClimbable(d.blockX, d.blockY, d.blockZ) && hasClearance(w, feet);
+            case RAW: return feet.y == d.blockY && validRaw(w, d.blockX, d.blockY, d.blockZ);
+            default: return isSafeAt(w, feet);
         }
     }
 
-    public Destination standingOn(WorldView world, int x, int y, int z, boolean plate) {
-        if (y < world.minY() || y >= world.maxY() || !world.isGeometryLoaded(x, y, z)) return null;
-        if (plate && !world.isPressurePlate(x, y, z)) return null;
-        double centerX = x + 0.5, centerZ = z + 0.5;
-        // Vanilla 1.8.9 plates have NO collision box. Use the supporting block's
-        // real surface, not the plate's visual bounding box or y + 1.
+    public Destination standingOn(WorldView w, int x, int y, int z, boolean plate) {
+        if (y < w.minY() || y >= w.maxY() || !w.isGeometryLoaded(x, y, z)) return null;
+        if (plate && !w.isPressurePlate(x, y, z)) return null;
         int supportY = plate ? y - 1 : y;
-        if (!world.isGeometryLoaded(x, supportY, z)) return null;
-        List<Box> shapes = world.collisionBoxes(x, supportY, z);
-        List<Vec3d> candidates = new ArrayList<Vec3d>();
-        for (Box shape : shapes) {
-            if (shape.containsHorizontal(centerX, centerZ)) candidates.add(new Vec3d(centerX, shape.maxY, centerZ));
-            // Open trapdoors and other narrow/off-center surfaces have no support
-            // below the voxel center. Try the actual surface center instead.
-            if (!plate) candidates.add(new Vec3d((shape.minX + shape.maxX) / 2, shape.maxY, (shape.minZ + shape.maxZ) / 2));
+        if (!w.isGeometryLoaded(x, supportY, z)) return null;
+        double cx = x + 0.5, cz = z + 0.5;
+        List<Box> shapes = w.collisionBoxes(x, supportY, z);
+        List<Vec3d> cands = new ArrayList<Vec3d>();
+        for (Box s : shapes) {
+            if (s.containsHorizontal(cx, cz)) cands.add(new Vec3d(cx, s.maxY, cz));
+            if (!plate) cands.add(new Vec3d((s.minX + s.maxX) / 2, s.maxY, (s.minZ + s.maxZ) / 2));
         }
-        final double cx = centerX, cz = centerZ;
-        Collections.sort(candidates, new Comparator<Vec3d>() {
-            @Override public int compare(Vec3d a, Vec3d b) {
-                int top = Double.compare(b.y, a.y); if (top != 0) return top;
-                double da = (a.x - cx) * (a.x - cx) + (a.z - cz) * (a.z - cz);
-                double db = (b.x - cx) * (b.x - cx) + (b.z - cz) * (b.z - cz);
-                int distance = Double.compare(da, db); if (distance != 0) return distance;
-                int horizontal = Double.compare(a.x, b.x); return horizontal != 0 ? horizontal : Double.compare(a.z, b.z);
-            }
+        Collections.sort(cands, (a, b) -> {
+            int top = Double.compare(b.y, a.y);
+            return top != 0 ? top : compareCenter(a, b, cx, cz);
         });
-        if (!plate) {
-            // An attached open trapdoor's center can overlap its supporting wall.
-            // Keep the body within this voxel while retaining sole/surface overlap.
-            double inset = width / 2 + 0.0001;
-            if (inset < 0.5) for (Box shape : shapes) {
-                double px = Math.max(x + inset, Math.min(x + 1 - inset, (shape.minX + shape.maxX) / 2));
-                double pz = Math.max(z + inset, Math.min(z + 1 - inset, (shape.minZ + shape.maxZ) / 2));
-                candidates.add(new Vec3d(px, shape.maxY, pz));
-            }
+        double inset = width / 2 + 0.0001;
+        if (!plate && inset < 0.5) for (Box s : shapes) {
+            cands.add(new Vec3d(Math.max(x + inset, Math.min(x + 1 - inset, (s.minX + s.maxX) / 2)),
+                    s.maxY, Math.max(z + inset, Math.min(z + 1 - inset, (s.minZ + s.maxZ) / 2))));
         }
-        for (Vec3d feet : candidates) {
-            if (!Double.isFinite(feet.y) || feet.y < world.minY() || feet.y + height > world.maxY()) continue;
-            // A raised fence surface above a plate's activation volume is unsuitable.
-            if (plate && (feet.y < y - EPSILON || feet.y > y + 0.25 - EPSILON)) continue;
-            if (isSafeAt(world, feet)) return new Destination(x, y, z, plate, feet);
+        for (Vec3d feet : cands) {
+            if (!Double.isFinite(feet.y) || feet.y < w.minY() || feet.y + height > w.maxY()) continue;
+            if (plate && (feet.y < y - EPS || feet.y > y + 0.25 - EPS)) continue;
+            if (isSafeAt(w, feet)) return new Destination(x, y, z, plate, feet);
         }
-        // Plate searches deliberately retain their activation/clearance rules.
-        return plate ? null : offsetStanding(world, x, y, z, shapes);
+        return plate ? null : offsetStanding(w, x, y, z, shapes);
     }
 
-    private Destination offsetStanding(WorldView world, int x, int y, int z, List<Box> surfaces) {
-        final double pad = 0.0001, half = width / 2;
+    private Destination offsetStanding(WorldView w, int x, int y, int z, List<Box> surfaces) {
+        double pad = 0.0001, half = width / 2, cx = x + 0.5, cz = z + 0.5;
         SortedSet<Double> heights = new TreeSet<Double>(Collections.reverseOrder());
-        for (Box surface : surfaces) heights.add(surface.maxY);
-        int remaining = 256;
-        for (double feetY : heights) {
-            if (!Double.isFinite(feetY) || feetY < world.minY() || feetY + height > world.maxY()) continue;
+        for (Box s : surfaces) heights.add(s.maxY);
+        int rem = 256;
+        for (double fy : heights) {
+            if (!Double.isFinite(fy) || fy < w.minY() || fy + height > w.maxY()) continue;
             SortedSet<Double> xs = new TreeSet<Double>(), zs = new TreeSet<Double>();
-            Collections.addAll(xs, x + pad, x + 0.5, x + 1 - pad);
-            Collections.addAll(zs, z + pad, z + 0.5, z + 1 - pad);
-            // Player-center positions immediately outside nearby obstacle faces
-            // include gaps under stairs and supported overhangs at slab edges.
+            Collections.addAll(xs, x + pad, cx, x + 1 - pad);
+            Collections.addAll(zs, z + pad, cz, z + 1 - pad);
             for (int bx = x - 1; bx <= x + 1; bx++) for (int bz = z - 1; bz <= z + 1; bz++)
-                for (int by = Math.max(world.minY(), Vec3d.floor(feetY) - 1);
-                        by <= Math.min(world.maxY() - 1, Vec3d.floor(feetY + height)); by++) {
-                    if (!world.isGeometryLoaded(bx, by, bz)) return null;
-                    for (Box obstacle : world.collisionBoxes(bx, by, bz)) {
-                        if (obstacle.maxY <= feetY + EPSILON || obstacle.minY >= feetY + height) continue;
-                        addOffset(xs, obstacle.minX - half - pad, x);
-                        addOffset(xs, obstacle.maxX + half + pad, x);
-                        addOffset(zs, obstacle.minZ - half - pad, z);
-                        addOffset(zs, obstacle.maxZ + half + pad, z);
+                for (int by = Math.max(w.minY(), Vec3d.floor(fy) - 1); by <= Math.min(w.maxY() - 1, Vec3d.floor(fy + height)); by++) {
+                    if (!w.isGeometryLoaded(bx, by, bz)) return null;
+                    for (Box o : w.collisionBoxes(bx, by, bz)) {
+                        if (o.maxY <= fy + EPS || o.minY >= fy + height) continue;
+                        addOffset(xs, o.minX - half - pad, x); addOffset(xs, o.maxX + half + pad, x);
+                        addOffset(zs, o.minZ - half - pad, z); addOffset(zs, o.maxZ + half + pad, z);
                     }
                 }
-            List<Double> nearX = nearest(xs, x + 0.5), nearZ = nearest(zs, z + 0.5);
-            List<Vec3d> candidates = new ArrayList<Vec3d>();
-            for (double px : nearX) for (double pz : nearZ) candidates.add(new Vec3d(px, feetY, pz));
-            final double cx = x + 0.5, cz = z + 0.5;
-            Collections.sort(candidates, new Comparator<Vec3d>() {
-                @Override public int compare(Vec3d a, Vec3d b) {
-                    double da = (a.x-cx)*(a.x-cx)+(a.z-cz)*(a.z-cz);
-                    double db = (b.x-cx)*(b.x-cx)+(b.z-cz)*(b.z-cz);
-                    int distance = Double.compare(da, db);
-                    if (distance != 0) return distance;
-                    int horizontal = Double.compare(a.x, b.x);
-                    return horizontal != 0 ? horizontal : Double.compare(a.z, b.z);
-                }
-            });
-            for (Vec3d feet : candidates) {
-                if (remaining-- <= 0) return null;
-                if (isSafeAt(world, feet)) return new Destination(x, y, z, false, feet);
+            List<Double> nx = nearest(xs, cx), nz = nearest(zs, cz);
+            List<Vec3d> cands = new ArrayList<Vec3d>();
+            for (double px : nx) for (double pz : nz) cands.add(new Vec3d(px, fy, pz));
+            Collections.sort(cands, (a, b) -> compareCenter(a, b, cx, cz));
+            for (Vec3d feet : cands) {
+                if (rem-- <= 0) return null;
+                if (isSafeAt(w, feet)) return new Destination(x, y, z, false, feet);
             }
         }
         return null;
     }
 
-    private static void addOffset(Set<Double> values, double value, int block) {
-        if (Double.isFinite(value) && value > block && value < block + 1) values.add(value);
+    private static int compareCenter(Vec3d a, Vec3d b, double cx, double cz) {
+        double da = (a.x - cx) * (a.x - cx) + (a.z - cz) * (a.z - cz), db = (b.x - cx) * (b.x - cx) + (b.z - cz) * (b.z - cz);
+        int d = Double.compare(da, db);
+        if (d != 0) return d;
+        int hx = Double.compare(a.x, b.x);
+        return hx != 0 ? hx : Double.compare(a.z, b.z);
     }
 
-    private static List<Double> nearest(Set<Double> values, final double center) {
-        List<Double> sorted = new ArrayList<Double>(values);
-        Collections.sort(sorted, new Comparator<Double>() {
-            @Override public int compare(Double a, Double b) {
-                int distance = Double.compare(Math.abs(a-center), Math.abs(b-center));
-                return distance != 0 ? distance : Double.compare(a, b);
-            }
-        });
-        return sorted.subList(0, Math.min(16, sorted.size()));
+    private static void addOffset(Set<Double> s, double v, int block) { if (Double.isFinite(v) && v > block && v < block + 1) s.add(v); }
+    private static List<Double> nearest(Set<Double> s, double c) {
+        List<Double> out = new ArrayList<Double>(s);
+        Collections.sort(out, (a, b) -> { int d = Double.compare(Math.abs(a - c), Math.abs(b - c)); return d != 0 ? d : Double.compare(a, b); });
+        return out.subList(0, Math.min(16, out.size()));
     }
 
-    public boolean isSafeAt(WorldView world, Vec3d feet) {
-        if (!hasBodyClearance(world, feet)) return false;
-        Box body = bodyAt(feet);
-        // Require actual support just below the feet, including adjacent shapes
-        // such as stairs and fences whose boxes extend beyond their voxel.
-        Box sole = new Box(body.minX, feet.y - EPSILON, body.minZ,
-                body.maxX, feet.y + EPSILON, body.maxZ);
-        int bottom = Math.max(world.minY(), Vec3d.floor(feet.y) - 2);
-        int top = Math.min(world.maxY() - 1, Vec3d.floor(feet.y));
-        for (int x = Vec3d.floor(body.minX); x <= Vec3d.floor(body.maxX); x++) {
-            for (int z = Vec3d.floor(body.minZ); z <= Vec3d.floor(body.maxZ); z++) {
-                for (int y = bottom; y <= top; y++) {
-                    if (!world.isLoaded(x, y, z)) return false;
-                    for (Box shape : world.collisionBoxes(x, y, z)) {
-                        if (Math.abs(shape.maxY - feet.y) <= EPSILON && shape.intersects(sole)) return true;
-                    }
+    public boolean isSafeAt(WorldView w, Vec3d feet) {
+        if (!hasClearance(w, feet)) return false;
+        Box body = bodyAt(feet), sole = new Box(body.minX, feet.y - EPS, body.minZ, body.maxX, feet.y + EPS, body.maxZ);
+        for (int x = Vec3d.floor(body.minX); x <= Vec3d.floor(body.maxX); x++)
+            for (int z = Vec3d.floor(body.minZ); z <= Vec3d.floor(body.maxZ); z++)
+                for (int y = Math.max(w.minY(), Vec3d.floor(feet.y) - 2); y <= Math.min(w.maxY() - 1, Vec3d.floor(feet.y)); y++) {
+                    if (!w.isLoaded(x, y, z)) return false;
+                    for (Box s : w.collisionBoxes(x, y, z)) if (Math.abs(s.maxY - feet.y) <= EPS && s.intersects(sole)) return true;
                 }
-            }
-        }
         return false;
     }
 
-    private Box bodyAt(Vec3d feet) {
-        double half = width / 2;
-        return new Box(feet.x - half, feet.y + EPSILON, feet.z - half,
-                feet.x + half, feet.y + height, feet.z + half);
-    }
+    private Box bodyAt(Vec3d f) { double h = width / 2; return new Box(f.x - h, f.y + EPS, f.z - h, f.x + h, f.y + height, f.z + h); }
 
-    private boolean loadedBody(WorldView world, Vec3d feet) {
-        if (feet.y < world.minY() || feet.y + height > world.maxY()) return false;
-        Box body = bodyAt(feet);
-        return loaded(world, new Box(body.minX, feet.y - EPSILON, body.minZ, body.maxX, body.maxY, body.maxZ));
-    }
-
-    private boolean hasBodyClearance(WorldView world, Vec3d feet) {
-        return loadedBody(world, feet) && world.hasClearance(bodyAt(feet));
-    }
-
-    private boolean loaded(WorldView world, Box b) {
+    private boolean hasClearance(WorldView w, Vec3d f) {
+        if (f.y < w.minY() || f.y + height > w.maxY()) return false;
+        Box b = bodyAt(f);
         for (int x = Vec3d.floor(b.minX); x <= Vec3d.floor(b.maxX); x++)
             for (int z = Vec3d.floor(b.minZ); z <= Vec3d.floor(b.maxZ); z++)
-                for (int y = Math.max(world.minY(), Vec3d.floor(b.minY)); y <= Math.min(world.maxY() - 1, Vec3d.floor(b.maxY)); y++)
-                    if (!world.isLoaded(x, y, z)) return false;
-        return true;
+                for (int y = Math.max(w.minY(), Vec3d.floor(f.y - EPS)); y <= Math.min(w.maxY() - 1, Vec3d.floor(b.maxY)); y++)
+                    if (!w.isLoaded(x, y, z)) return false;
+        return w.hasClearance(b);
     }
 }

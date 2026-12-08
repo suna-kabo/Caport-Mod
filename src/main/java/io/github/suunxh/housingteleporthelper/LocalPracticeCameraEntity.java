@@ -5,36 +5,23 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
-/** Client-only camera anchor for Local Practice Mode; never added to world or sent to server. */
 public final class LocalPracticeCameraEntity extends EntityLivingBase {
     private static final ItemStack[] EMPTY_INV = new ItemStack[5];
     private float currentEyeHeight = 1.62F;
 
-    public LocalPracticeCameraEntity(World world) {
-        super(world);
-        setSize(0.6F, 1.8F);
-        noClip = true;
+    public LocalPracticeCameraEntity(World world) { super(world); setSize(0.6F, 1.8F); noClip = true; }
+
+    public void syncPositionFrom(LocalPracticeSimulator s) {
+        lastTickPosX = prevPosX = s.prevX(); lastTickPosY = prevPosY = s.prevY(); lastTickPosZ = prevPosZ = s.prevZ();
+        setPosition(s.x(), s.y(), s.z()); onGround = s.onGround(); currentEyeHeight = s.eyeHeight();
     }
 
-    public void syncPositionFrom(LocalPracticeSimulator sim) {
-        lastTickPosX = prevPosX = sim.prevX();
-        lastTickPosY = prevPosY = sim.prevY();
-        lastTickPosZ = prevPosZ = sim.prevZ();
-        setPosition(sim.x(), sim.y(), sim.z());
-        onGround = sim.onGround();
-        currentEyeHeight = sim.eyeHeight();
+    public void syncRotationFrom(LocalPracticeSimulator s) {
+        prevRotationYaw = rotationYaw = prevRotationYawHead = rotationYawHead = s.yaw();
+        prevRotationPitch = rotationPitch = s.pitch();
     }
 
-    public void syncRotationFrom(LocalPracticeSimulator sim) {
-        prevRotationYaw = rotationYaw = prevRotationYawHead = rotationYawHead = sim.yaw();
-        prevRotationPitch = rotationPitch = sim.pitch();
-    }
-
-    public void syncAllFrom(LocalPracticeSimulator sim) {
-        syncPositionFrom(sim);
-        syncRotationFrom(sim);
-    }
-
+    public void syncAllFrom(LocalPracticeSimulator s) { syncPositionFrom(s); syncRotationFrom(s); }
     @Override public float getEyeHeight() { return currentEyeHeight; }
     @Override public ItemStack getHeldItem() { return null; }
     @Override public ItemStack getEquipmentInSlot(int slotIn) { return null; }
