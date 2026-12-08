@@ -1,7 +1,7 @@
 # Testing caport
 
-Run both platform builds before publishing a change. Each build runs the shared
-targeting, pressure-plate, command, and configuration tests.
+Run both platform builds before publishing a change (`.\verify.ps1` on Windows). Each build runs the shared
+targeting, pressure-plate, practice-mode, command, and configuration tests.
 
 ## Forge 1.8.9
 
@@ -29,7 +29,10 @@ screen.
 
 ## Quick in-game check
 
-In a local test world, check that H prepares a block teleport and Z finds a
-pressure plate. Manual mode should open the command for review; Enter sends it
-and Escape cancels it. Direct mode sends immediately, so use a local world for
-this check.
+In a local test world:
+
+- **H** directly sends `/tp` onto the aimed block; **J** sends `/tp` into the aimed block.
+- **Z** prioritizes the aimed pressure plate and falls back to the nearest plate in front of you.
+- `/caport` or the **Caport** button in the Pause Menu opens the Config & HUD editor; `/caport help` lists commands.
+- **O** toggles **Real Practice** (virtual Emerald saves position, Red Dye runs `/tp` back).
+- **I** toggles **Local Practice** (simulated local movement, virtual Emerald/Red Dye and H/J/Z act locally with 0 server `/tp` or movement packets).
