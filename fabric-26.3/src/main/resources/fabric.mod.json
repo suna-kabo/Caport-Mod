@@ -4,7 +4,7 @@
   "version": "${version}",
   "license": "MIT",
   "name": "caport",
-  "description": "Target-block and pressure-plate teleport command helper.",
+  "description": "Client-side target/plate teleport helper with Real & Local Practice modes and configurable HUD.",
   "environment": "client",
   "entrypoints": { "client": ["io.github.suunxh.caport.fabric.CaportClient"] },
   "mixins": ["caport.client.mixins.json"],
