@@ -16,7 +16,9 @@ class FakeWorld implements WorldView {
     final Map<String, Float> friction = new HashMap<String, Float>();
     final Map<String, Float> speed = new HashMap<String, Float>();
     final Map<String, Float> jump = new HashMap<String, Float>();
+    final Map<String, Vec3d> flows = new HashMap<String, Vec3d>();
     final Set<String> decorations = new HashSet<String>();
+    boolean modernFluid;
     final Map<String, List<Box>> selections = new HashMap<String, List<Box>>();
     final Map<String, Vec3d> signSupports = new HashMap<String, Vec3d>();
     final Set<String> unloadedChunks = new HashSet<String>();
@@ -43,6 +45,8 @@ class FakeWorld implements WorldView {
     @Override public boolean isHoney(int x, int y, int z) { return honey.contains(key(x, y, z)); }
     @Override public boolean isWater(int x, int y, int z) { return water.contains(key(x, y, z)); }
     @Override public boolean isLava(int x, int y, int z) { return lava.contains(key(x, y, z)); }
+    @Override public Vec3d fluidFlow(int x, int y, int z) { return flows.get(key(x, y, z)); }
+    @Override public boolean modernFluidPhysics() { return modernFluid; }
     @Override public boolean isClimbable(int x, int y, int z) { return climbables.contains(key(x, y, z)); }
     @Override public boolean isTargetDecoration(int x, int y, int z) { return decorations.contains(key(x, y, z)); }
     @Override public boolean isTargetPresent(int x, int y, int z) {

@@ -8,6 +8,7 @@ public final class CaportEngine {
         double targetRange(); double plateRange(); double coneHalfAngle();
         int precision(); int cooldownTicks(); boolean integerOnly();
         String commandTemplate(); int emeraldSlot(); int redDyeSlot(); boolean corrected();
+        boolean localFlightEnabled(); void setLocalFlightEnabled(boolean enabled);
     }
 
     public interface Host {
@@ -29,7 +30,7 @@ public final class CaportEngine {
         void playSound(Sound sound);
     }
 
-    public final PressGate gate = new PressGate(6), hotbarGate = new PressGate(9);
+    public final PressGate gate = new PressGate(7), hotbarGate = new PressGate(9);
     public final BlockTargetService targetService = new BlockTargetService();
     public final WorldJoinNotice joinNotice = new WorldJoinNotice();
     public final PracticeSession session = new PracticeSession();
@@ -67,6 +68,15 @@ public final class CaportEngine {
         localSelectedSlot = (localSelectedSlot + (dwheel > 0 ? -1 : 1) + 9) % 9;
         return true;
     }
+
+    public void setLocalFlight(Host host, boolean enabled) {
+        host.config().setLocalFlightEnabled(enabled);
+        if (!enabled) localSim.stopFlying();
+        host.message(PracticeMode.NONE, "Local Flight " + (enabled ? "enabled." : "disabled."), enabled);
+        host.playSound(enabled ? Sound.MODE_ON : Sound.MODE_OFF);
+    }
+
+    public void toggleLocalFlight(Host host) { setLocalFlight(host, !host.config().localFlightEnabled()); }
 
     public boolean handleRightClick(Host host) {
         if (host.playerKey() == null || host.worldKey() == null || host.hasScreen() || !host.isInGameFocus()) return false;
@@ -151,9 +161,11 @@ public final class CaportEngine {
             host.playSound(next == PracticeMode.REAL ? Sound.MODE_ON : Sound.MODE_OFF);
         }
         if (tr[5]) { cancelSearch(); if (session.isLocal()) exitLocal(host, "disabled.", true); else enterLocal(host); }
+        if (tr[6]) toggleLocalFlight(host);
         if (session.isLocal() && player != null && world != null) {
             int m = enabled ? host.moveMask() : 0;
-            localSim.tick(host.createWorldView(), (m & 1) != 0, (m & 2) != 0, (m & 4) != 0, (m & 8) != 0, (m & 16) != 0, (m & 32) != 0, (m & 64) != 0);
+            localSim.tick(host.createWorldView(), (m & 1) != 0, (m & 2) != 0, (m & 4) != 0, (m & 8) != 0,
+                    (m & 16) != 0, (m & 32) != 0, (m & 64) != 0, cfg.localFlightEnabled());
             host.syncLocalCamera(true);
         }
         if (tr[0] || tr[1] || tr[2]) {

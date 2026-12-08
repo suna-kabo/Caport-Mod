@@ -65,6 +65,12 @@ public final class MinecraftWorldView implements WorldView {
     @Override public boolean isSlime(int x, int y, int z) { return isGeometryLoaded(x, y, z) && world.getBlockState(new BlockPos(x, y, z)).getBlock() == Blocks.slime_block; }
     @Override public boolean isWater(int x, int y, int z) { return isLoaded(x, y, z) && world.getBlockState(new BlockPos(x, y, z)).getBlock().getMaterial() == Material.water; }
     @Override public boolean isLava(int x, int y, int z) { return isLoaded(x, y, z) && world.getBlockState(new BlockPos(x, y, z)).getBlock().getMaterial() == Material.lava; }
+    @Override public Vec3d fluidFlow(int x, int y, int z) {
+        if (!isWater(x, y, z)) return null;
+        BlockPos pos = new BlockPos(x, y, z);
+        Vec3 v = world.getBlockState(pos).getBlock().modifyAcceleration(world, pos, player, new Vec3(0, 0, 0));
+        return (v.xCoord == 0 && v.yCoord == 0 && v.zCoord == 0) ? null : new Vec3d(v.xCoord, v.yCoord, v.zCoord);
+    }
     @Override public boolean isTargetPresent(int x, int y, int z) { return isGeometryLoaded(x, y, z) && !world.isAirBlock(new BlockPos(x, y, z)); }
 
     @Override public boolean isTargetDecoration(int x, int y, int z) {

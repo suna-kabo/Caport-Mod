@@ -23,6 +23,7 @@ public interface WorldView {
     default boolean isWater(int x, int y, int z) { return false; }
     default boolean isLava(int x, int y, int z) { return false; }
     default int bubbleColumnDrag(int x, int y, int z) { return 0; }
+    default Vec3d fluidFlow(int x, int y, int z) { return null; }
     default boolean modernFluidPhysics() { return false; }
     default boolean isTargetDecoration(int x, int y, int z) { return false; }
     default boolean isTargetPresent(int x, int y, int z) {

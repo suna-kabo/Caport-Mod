@@ -104,6 +104,7 @@ public class ModConfigurationTest {
         assertEquals(1, config.emeraldSlot);
         assertEquals(2, config.redDyeSlot);
         assertTrue(config.hudEnabled);
+        assertTrue(config.localFlightEnabled);
         assertEquals(0.02, config.hudX, 1e-6);
         assertEquals(0.02, config.hudY, 1e-6);
         assertEquals(0x55FFFF, config.localHudColor);
@@ -112,6 +113,7 @@ public class ModConfigurationTest {
         config.emeraldSlot = 4;
         config.redDyeSlot = 4;
         config.hudEnabled = false;
+        config.localFlightEnabled = false;
         config.hudX = 0.75;
         config.hudY = 0.4;
         config.localHudColor = 0x55FF55;
@@ -122,6 +124,7 @@ public class ModConfigurationTest {
         assertEquals(4, loaded.emeraldSlot);
         assertEquals(5, loaded.redDyeSlot);
         assertFalse(loaded.hudEnabled);
+        assertFalse(loaded.localFlightEnabled);
         assertEquals(0.75, loaded.hudX, 1e-6);
         assertEquals(0.4, loaded.hudY, 1e-6);
         assertEquals(0x55FF55, loaded.localHudColor);

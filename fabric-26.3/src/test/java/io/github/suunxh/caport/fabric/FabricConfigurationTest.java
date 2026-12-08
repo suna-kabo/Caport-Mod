@@ -67,6 +67,7 @@ public class FabricConfigurationTest {
         assertEquals(1, config.emeraldSlot);
         assertEquals(2, config.redDyeSlot);
         assertTrue(config.hudEnabled);
+        assertTrue(config.localFlightEnabled);
         assertEquals(0x55FFFF, config.localHudColor);
         assertEquals(0xFFAA00, config.realHudColor);
 
@@ -76,6 +77,7 @@ public class FabricConfigurationTest {
         config.hudY = 0.8;
         config.localHudColor = 0x55FF55;
         config.realHudColor = 0xFF5555;
+        config.localFlightEnabled = false;
         config.save();
 
         FabricConfiguration loaded = new FabricConfiguration(file);
@@ -85,5 +87,6 @@ public class FabricConfigurationTest {
         assertEquals(0.8, loaded.hudY, 1e-6);
         assertEquals(0x55FF55, loaded.localHudColor);
         assertEquals(0xFF5555, loaded.realHudColor);
+        assertFalse(loaded.localFlightEnabled);
     }
 }

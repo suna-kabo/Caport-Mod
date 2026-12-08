@@ -59,6 +59,11 @@ public final class FabricWorldView implements WorldView {
         BlockState s = world.getBlockState(new BlockPos(x, y, z));
         return s.is(Blocks.BUBBLE_COLUMN) ? (s.getValue(BubbleColumnBlock.DRAG_DOWN) ? -1 : 1) : 0;
     }
+    @Override public Vec3d fluidFlow(int x, int y, int z) {
+        if (!isWater(x, y, z)) return null;
+        Vec3 v = world.getFluidState(new BlockPos(x, y, z)).getFlow(world, new BlockPos(x, y, z));
+        return (v.x == 0 && v.y == 0 && v.z == 0) ? null : new Vec3d(v.x, v.y, v.z);
+    }
     @Override public boolean modernFluidPhysics() { return true; }
     @Override public boolean isTargetPresent(int x, int y, int z) { return isGeometryLoaded(x, y, z) && !world.getBlockState(new BlockPos(x, y, z)).isAir(); }
 

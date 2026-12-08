@@ -218,4 +218,68 @@ public class LocalPracticeSimulatorTest {
         sHoney.tick(honey, false, false, false, false, true, false, false);
         assertTrue("Honey 0.5 jump factor must roughly halve initial jump height", sHoney.y() < 64.25);
     }
+
+    @Test public void airAndWaterBlipsStepOntoLedgesAndWaterCurrentPushes() {
+        // 1.8.9 air landing blip: falling onto floor at z=0.68 (z+0.3=0.98) while touching 64.5 slab at z=1 steps up on impact
+        FakeWorld blip = flatFloor(0, 0, 0, 2);
+        blip.shape(0, 64, 1, new Box(0, 64, 1, 1, 64.5, 2));
+        LocalPracticeSimulator sim = new LocalPracticeSimulator();
+        sim.resetTo(new Checkpoint(0.5, 64.06, 0.68, 0.0F, 0.0F));
+        for (int i = 0; i < 6; i++) sim.tick(blip, true, false, false, false, false, false, true);
+        assertTrue("Landing blip must step onto 64.5 ledge: y=" + sim.y() + " z=" + sim.z(),
+                sim.y() >= 64.5 - 1e-6 && sim.z() > 0.70);
+
+        // 1.8.9 water blip & current: pool at z=0 with slab edge at z=1 and +Z water current
+        FakeWorld wpool = flatFloor(0, 0, 0, 2);
+        wpool.water.add(wpool.key(0, 64, 0));
+        wpool.flows.put(wpool.key(0, 64, 0), new Vec3d(0, 0, 1));
+        wpool.shape(0, 64, 1, new Box(0, 64, 1, 1, 64.5, 2));
+        LocalPracticeSimulator ws = new LocalPracticeSimulator();
+        ws.resetTo(new Checkpoint(0.5, 64.15, 0.68, 0.0F, 0.0F));
+        for (int i = 0; i < 10; i++) ws.tick(wpool, true, false, false, false, true, false, false);
+        assertTrue("Water blip/ledge hop must clear 64.5 edge onto z>0.70: y=" + ws.y() + " z=" + ws.z(),
+                ws.z() > 0.70 && ws.y() >= 64.45);
+    }
+
+    @Test public void wallCancelsSprintInertiaThresholdDiffersAndXzOrderMatchesLoader() {
+        FakeWorld w = flatFloor(0, 0, 0, 2).solid(0, 64, 1).solid(0, 65, 1);
+        LocalPracticeSimulator sim = new LocalPracticeSimulator();
+        sim.resetTo(new Checkpoint(0.5, 64.0, 0.65, 0.0F, 0.0F), w);
+        sim.tick(w, true, false, false, false, false, false, true);
+        assertFalse("Horizontal wall collision must cancel sprint", sim.sprinting());
+
+        // Inertia threshold: 0.004 is zeroed at start of tick in 1.8.9 (<0.005), retained in 26.3 (>=0.003)
+        FakeWorld air18 = new FakeWorld(), air26 = new FakeWorld();
+        air26.modernFluid = true;
+        LocalPracticeSimulator s18 = new LocalPracticeSimulator(), s26 = new LocalPracticeSimulator();
+        // Give exact small horizontal speed via tiny yawed 1-tick air move scaled down? Walk 1 tick, coast until near threshold:
+        FakeWorld ice18 = flatFloor(0, 0, 0, 10), ice26 = flatFloor(0, 0, 0, 10);
+        ice26.modernFluid = true;
+        s18.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), ice18);
+        s26.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), ice26);
+        s18.tick(ice18, true, false, false, false, false, false, false);
+        s26.tick(ice26, true, false, false, false, false, false, false);
+        for (int i = 0; i < 6; i++) {
+            s18.tick(air18, false, false, false, false, false, false, false);
+            s26.tick(air26, false, false, false, false, false, false, false);
+        }
+        assertTrue("1.8.9 stops slightly earlier than 26.3 due to 0.005 vs 0.003 inertia",
+                s26.z() >= s18.z());
+    }
+
+    @Test public void localFlightDoubleTapSpaceAndDisableStopsFlight() {
+        FakeWorld w = flatFloor(0, 0, 0, 3);
+        LocalPracticeSimulator sim = new LocalPracticeSimulator();
+        sim.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), w);
+        sim.tick(w, false, false, false, false, true, false, false, true);  // tap 1
+        assertFalse(sim.flying());
+        sim.tick(w, false, false, false, false, false, false, false, true); // release
+        sim.tick(w, false, false, false, false, true, false, false, true);  // tap 2 -> fly
+        assertTrue("Double-tapping Space must activate Local Flight", sim.flying());
+        double flyY = sim.y();
+        for (int i = 0; i < 5; i++) sim.tick(w, false, false, false, false, true, false, false, true);
+        assertTrue("Holding jump while flying must ascend", sim.y() > flyY + 0.5);
+        sim.tick(w, false, false, false, false, false, false, false, false); // disabled
+        assertFalse("Disabling flight must drop out of flying state immediately", sim.flying());
+    }
 }

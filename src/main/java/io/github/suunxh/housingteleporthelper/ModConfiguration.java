@@ -8,7 +8,7 @@ public final class ModConfiguration implements CaportEngine.ConfigView {
     public double targetRange, plateRange, coneHalfAngle, hudX, hudY;
     public int precision, cooldownTicks, emeraldSlot, redDyeSlot, localHudColor, realHudColor;
     public String commandTemplate;
-    public boolean integerOnly, feedback, hudEnabled, corrected;
+    public boolean integerOnly, feedback, hudEnabled, corrected, localFlightEnabled = true;
     private Configuration savedConfig;
 
     @Override public double targetRange() { return targetRange; }
@@ -21,6 +21,8 @@ public final class ModConfiguration implements CaportEngine.ConfigView {
     @Override public int emeraldSlot() { return emeraldSlot; }
     @Override public int redDyeSlot() { return redDyeSlot; }
     @Override public boolean corrected() { return corrected; }
+    @Override public boolean localFlightEnabled() { return localFlightEnabled; }
+    @Override public void setLocalFlightEnabled(boolean enabled) { localFlightEnabled = enabled; save(); }
 
     public void load(File file) {
         Configuration c = savedConfig = new Configuration(file);
@@ -55,6 +57,7 @@ public final class ModConfiguration implements CaportEngine.ConfigView {
             c.get("practice", "redDyeSlot", redDyeSlot).set(redDyeSlot); corrected = true;
         }
         hudEnabled = c.get("practice", "hudEnabled", true, "Show practice mode HUD overlay.").getBoolean();
+        localFlightEnabled = c.get("practice", "localFlightEnabled", true, "Allow creative flight in Local Practice mode.").getBoolean();
         hudX = bounded(c, "practice", "hudX", PracticeHudConfig.DEFAULT_HUD_X, 0.0, 1.0, "Normalized horizontal HUD position.");
         hudY = bounded(c, "practice", "hudY", PracticeHudConfig.DEFAULT_HUD_Y, 0.0, 1.0, "Normalized vertical HUD position.");
         localHudColor = sanitizeColorProp(c, "localHudColor", PracticeHudConfig.DEFAULT_LOCAL_COLOR);
@@ -84,6 +87,7 @@ public final class ModConfiguration implements CaportEngine.ConfigView {
         savedConfig.get("practice", "emeraldSlot", PracticeHudConfig.DEFAULT_EMERALD_SLOT).set(emeraldSlot);
         savedConfig.get("practice", "redDyeSlot", PracticeHudConfig.DEFAULT_RED_DYE_SLOT).set(redDyeSlot);
         savedConfig.get("practice", "hudEnabled", true).set(hudEnabled);
+        savedConfig.get("practice", "localFlightEnabled", true).set(localFlightEnabled);
         savedConfig.get("practice", "hudX", PracticeHudConfig.DEFAULT_HUD_X).set(hudX);
         savedConfig.get("practice", "hudY", PracticeHudConfig.DEFAULT_HUD_Y).set(hudY);
         savedConfig.get("practice", "localHudColor", PracticeHudConfig.DEFAULT_LOCAL_COLOR).set(localHudColor);

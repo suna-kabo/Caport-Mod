@@ -8,7 +8,7 @@
 <p align="center">
   <img alt="Minecraft Java 1.8.9 and 26.3" src="https://img.shields.io/badge/Minecraft_Java-1.8.9_%7C_26.3-4C9A70?style=flat-square">
   <img alt="Forge and Fabric" src="https://img.shields.io/badge/Loaders-Forge_%7C_Fabric-6C55A3?style=flat-square">
-  <img alt="Latest version 2.0.2" src="https://img.shields.io/badge/Latest-2.0.2-3977B8?style=flat-square">
+  <img alt="Latest version 2.0.3" src="https://img.shields.io/badge/Latest-2.0.3-3977B8?style=flat-square">
 </p>
 
 **1.2.0 was caport’s first official release.** Choose the download that matches your Minecraft version and mod loader. The two JARs are different.
@@ -42,6 +42,7 @@ All keybinds can be changed in **Options → Controls → caport**:
   - Virtual **Emerald** (default slot 1): Right-click to save your local practice checkpoint.
   - Virtual **Red Dye** (default slot 2): Right-click to reset back to your local checkpoint (0 server packets).
   - **H / J / Z** inside Local Practice Mode move only the local simulated player.
+  - Double-tap Space to toggle **Local Flight** (enabled by default; toggleable via keybind, config menu, or `/caport flight`).
   - Press **I** again to exit and return to your real character.
 - **O** — **Real Practice Mode**: Shows a client-side virtual **Emerald** and **Red Dye** on your hotbar without modifying your real inventory.
   - Right-click **Emerald** to save your current position.
@@ -55,7 +56,8 @@ All `/caport` commands run locally on your client and are never sent to the serv
 
 | Command | What it does |
 | --- | --- |
-| `/caport` | Opens the Caport settings menu (slots, HUD position & colors, TP range, cooldown). |
+| `/caport` | Opens the Caport settings menu (slots, HUD position & colors, TP range, cooldown, Local Flight). |
+| `/caport flight [on|off]` | Toggles or sets creative flight availability in Local Practice Mode (default: ON). |
 | `/caport help` | Shows all Caport commands and their basic functions in chat. |
 
 ## Good to know

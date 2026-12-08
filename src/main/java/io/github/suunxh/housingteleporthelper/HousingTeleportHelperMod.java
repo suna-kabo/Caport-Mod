@@ -6,7 +6,7 @@ import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.*;
 
-@Mod(modid = HousingTeleportHelperMod.MOD_ID, name = "caport", version = "2.0.2",
+@Mod(modid = HousingTeleportHelperMod.MOD_ID, name = "caport", version = "2.0.3",
         acceptedMinecraftVersions = "[1.8.9]", clientSideOnly = true, acceptableRemoteVersions = "*")
 public final class HousingTeleportHelperMod {
     public static final String MOD_ID = "housingteleporthelper";
@@ -21,8 +21,6 @@ public final class HousingTeleportHelperMod {
         final KeybindHandler handler = new KeybindHandler(config);
         FMLCommonHandler.instance().bus().register(handler);
         MinecraftForge.EVENT_BUS.register(new CaportGuiHooks(config, handler));
-        ClientCommandHandler.instance.registerCommand(new CaportCommand(new Runnable() {
-            @Override public void run() { handler.requestOpenConfig(); }
-        }));
+        ClientCommandHandler.instance.registerCommand(new CaportCommand(handler));
     }
 }

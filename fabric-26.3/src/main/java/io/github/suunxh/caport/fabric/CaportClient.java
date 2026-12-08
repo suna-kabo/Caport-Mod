@@ -43,13 +43,17 @@ public final class CaportClient implements ClientModInitializer, CaportEngine.Ho
         keys = new KeyMapping[] {
             reg("key.caport.target", InputConstants.KEY_H, cat), reg("key.caport.target_into", InputConstants.KEY_J, cat),
             reg("key.caport.plate", InputConstants.KEY_Z, cat), reg("key.caport.config", InputConstants.UNKNOWN.getValue(), cat),
-            reg("key.caport.real_practice", InputConstants.KEY_O, cat), reg("key.caport.local_practice", InputConstants.KEY_I, cat)
+            reg("key.caport.real_practice", InputConstants.KEY_O, cat), reg("key.caport.local_practice", InputConstants.KEY_I, cat),
+            reg("key.caport.local_flight", InputConstants.UNKNOWN.getValue(), cat)
         };
         ClientTickEvents.START_CLIENT_TICK.register(mc -> engine.startTick(this));
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         ClientChunkEvents.CHUNK_LOAD.register((w, c) -> { if (w == mc().level) engine.plateIndex.invalidateChunk(c.getPos().x(), c.getPos().z()); });
         ClientChunkEvents.CHUNK_UNLOAD.register((w, c) -> { if (w == mc().level) engine.plateIndex.invalidateChunk(c.getPos().x(), c.getPos().z()); });
         ClientCommandRegistrationCallback.EVENT.register((d, ctx) -> d.register(literal("caport").executes(c -> { engine.requestOpenConfig(); return 1; })
+                .then(literal("flight").executes(c -> { engine.toggleLocalFlight(this); return 1; })
+                        .then(literal("on").executes(c -> { engine.setLocalFlight(this, true); return 1; }))
+                        .then(literal("off").executes(c -> { engine.setLocalFlight(this, false); return 1; })))
                 .then(literal("help").executes(c -> {
                     for (String line : PracticeHudConfig.helpLines())
                         c.getSource().sendFeedback(Component.literal("[Caport] ").withStyle(ChatFormatting.AQUA).append(Component.literal(line).withStyle(ChatFormatting.WHITE)));
@@ -77,7 +81,7 @@ public final class CaportClient implements ClientModInitializer, CaportEngine.Ho
                 g.fill(sx, y - 2, sx + 18, y - 1, c); g.fill(sx, y + 17, sx + 18, y + 18, c);
             }
         });
-        org.slf4j.LoggerFactory.getLogger("caport").info("caport 2.0.2 Fabric 26.3 initialized");
+        org.slf4j.LoggerFactory.getLogger("caport").info("caport 2.0.3 Fabric 26.3 initialized");
     }
 
     private static KeyMapping reg(String id, int key, KeyMapping.Category cat) { return KeyMappingHelper.registerKeyMapping(new KeyMapping(id, InputConstants.Type.KEYBOARD, key, cat)); }

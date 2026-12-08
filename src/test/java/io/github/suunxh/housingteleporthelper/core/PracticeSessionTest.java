@@ -78,6 +78,12 @@ public class PracticeSessionTest {
         assertTrue(engine.handleMouseWheel(-1)); // Move virtual hotbar 0 -> 1 (Red Dye)
         assertTrue(engine.handleRightClick(host));
         assertEquals(java.util.Collections.singletonList(CaportEngine.Sound.LOCAL_TP), host.sounds);
+
+        host.sounds.clear();
+        assertTrue(host.flightEnabled);
+        engine.toggleLocalFlight(host);
+        assertFalse(host.flightEnabled);
+        assertEquals(java.util.Collections.singletonList(CaportEngine.Sound.MODE_OFF), host.sounds);
     }
 
     private static final class FakeHost implements CaportEngine.Host, CaportEngine.ConfigView {
@@ -85,7 +91,8 @@ public class PracticeSessionTest {
         final java.util.List<String> commands = new java.util.ArrayList<String>();
         final FakeWorld world = new FakeWorld().solid(0, 63, 0);
         final Object player = new Object(), conn = new Object();
-        boolean[] actionsDown = new boolean[6];
+        boolean[] actionsDown = new boolean[7];
+        boolean flightEnabled = true;
         int hotbarSlot;
 
         @Override public CaportEngine.ConfigView config() { return this; }
@@ -99,6 +106,8 @@ public class PracticeSessionTest {
         @Override public int emeraldSlot() { return 1; }
         @Override public int redDyeSlot() { return 2; }
         @Override public boolean corrected() { return false; }
+        @Override public boolean localFlightEnabled() { return flightEnabled; }
+        @Override public void setLocalFlightEnabled(boolean enabled) { flightEnabled = enabled; }
         @Override public Object worldKey() { return world; }
         @Override public Object playerKey() { return player; }
         @Override public Object connectionKey() { return conn; }
@@ -116,8 +125,11 @@ public class PracticeSessionTest {
         @Override public boolean checkAndClearServerTeleport() { return false; }
         @Override public int realHotbarSlot() { return hotbarSlot; }
         @Override public void setRealHotbarSlot(int slot) { hotbarSlot = slot; }
-        @Override public int[] keyCodes(boolean hotbar) { return hotbar ? new int[] {2,3,4,5,6,7,8,9,10} : new int[] {35,36,44,25,24,23}; }
-        @Override public boolean[] keysDown(boolean hotbar) { return hotbar ? new boolean[9] : actionsDown; }
+        @Override public int[] keyCodes(boolean hotbar) { return hotbar ? new int[] {2,3,4,5,6,7,8,9,10} : new int[] {35,36,44,25,24,23,33}; }
+        @Override public boolean[] keysDown(boolean hotbar) {
+            if (hotbar) return new boolean[9];
+            return actionsDown.length == 7 ? actionsDown : java.util.Arrays.copyOf(actionsDown, 7);
+        }
         @Override public int moveMask() { return 0; }
         @Override public void onWorldChanged(Object newWorld) { }
         @Override public void onEnterLocal() { }

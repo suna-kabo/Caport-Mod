@@ -23,7 +23,7 @@ public final class CaportConfigScreen extends Screen {
 
     private String label(int id) {
         return PracticeHudConfig.settingLabel(id, config.emeraldSlot, config.redDyeSlot, config.hudEnabled,
-                config.targetRange, config.localHudColor, config.realHudColor, config.cooldownTicks);
+                config.targetRange, config.localHudColor, config.realHudColor, config.cooldownTicks, config.localFlightEnabled);
     }
 
     private void toggle(int id, Button b) {
@@ -34,18 +34,18 @@ public final class CaportConfigScreen extends Screen {
             case 3 -> config.targetRange = PracticeHudConfig.cycleTargetRange(config.targetRange);
             case 4 -> config.localHudColor = PracticeHudConfig.cycleColor(config.localHudColor);
             case 5 -> config.realHudColor = PracticeHudConfig.cycleColor(config.realHudColor);
-            default -> config.cooldownTicks = PracticeHudConfig.cycleCooldown(config.cooldownTicks);
+            case 6 -> config.cooldownTicks = PracticeHudConfig.cycleCooldown(config.cooldownTicks);
+            default -> config.localFlightEnabled = !config.localFlightEnabled;
         }
         b.setMessage(Component.literal(label(id)));
     }
 
     @Override protected void init() {
         int left = width / 2 - 155, right = width / 2 + 5, top = height / 6 + 24;
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 8; i++) {
             final int id = i;
             addRenderableWidget(Button.builder(Component.literal(label(i)), b -> toggle(id, b)).bounds((i & 1) == 0 ? left : right, top + (i >> 1) * 26, 150, 20).build());
         }
-        addRenderableWidget(Button.builder(Component.literal(label(6)), b -> toggle(6, b)).bounds(width / 2 - 75, top + 78, 150, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(width / 2 - 100, top + 114, 200, 20).build());
     }
 

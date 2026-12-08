@@ -8,7 +8,7 @@ public final class FabricConfiguration implements CaportEngine.ConfigView {
     public double targetRange, plateRange, coneHalfAngle, hudX, hudY;
     public int precision, cooldownTicks, emeraldSlot, redDyeSlot, localHudColor, realHudColor;
     public String commandTemplate;
-    public boolean integerOnly, feedback, hudEnabled;
+    public boolean integerOnly, feedback, hudEnabled, localFlightEnabled = true;
     private final Path file;
     private final java.util.Properties properties = new java.util.Properties();
 
@@ -22,6 +22,8 @@ public final class FabricConfiguration implements CaportEngine.ConfigView {
     @Override public int emeraldSlot() { return emeraldSlot; }
     @Override public int redDyeSlot() { return redDyeSlot; }
     @Override public boolean corrected() { return false; }
+    @Override public boolean localFlightEnabled() { return localFlightEnabled; }
+    @Override public void setLocalFlightEnabled(boolean enabled) { localFlightEnabled = enabled; save(); }
 
     public FabricConfiguration(Path file) {
         this.file = file;
@@ -51,6 +53,7 @@ public final class FabricConfiguration implements CaportEngine.ConfigView {
         emeraldSlot = (int) num("emeraldSlot", PracticeHudConfig.DEFAULT_EMERALD_SLOT, 1, 9, true);
         redDyeSlot = PracticeHudConfig.resolveDistinctSlot((int) num("redDyeSlot", PracticeHudConfig.DEFAULT_RED_DYE_SLOT, 1, 9, true), emeraldSlot);
         hudEnabled = flag("hudEnabled", true);
+        localFlightEnabled = flag("localFlightEnabled", true);
         hudX = num("hudX", PracticeHudConfig.DEFAULT_HUD_X, 0.0, 1.0, false);
         hudY = num("hudY", PracticeHudConfig.DEFAULT_HUD_Y, 0.0, 1.0, false);
         localHudColor = PracticeHudConfig.sanitizeColor((int) num("localHudColor", PracticeHudConfig.DEFAULT_LOCAL_COLOR, 0, 0xFFFFFF, true), PracticeHudConfig.DEFAULT_LOCAL_COLOR);
@@ -85,7 +88,7 @@ public final class FabricConfiguration implements CaportEngine.ConfigView {
             {"directCommandCooldownTicks", Integer.toString(cooldownTicks)}, {"integerCoordinates", Boolean.toString(integerOnly)},
             {"feedbackMessages", Boolean.toString(feedback)}, {"commandTemplate", commandTemplate},
             {"emeraldSlot", Integer.toString(emeraldSlot)}, {"redDyeSlot", Integer.toString(redDyeSlot)},
-            {"hudEnabled", Boolean.toString(hudEnabled)}, {"hudX", Double.toString(hudX)}, {"hudY", Double.toString(hudY)},
+            {"hudEnabled", Boolean.toString(hudEnabled)}, {"localFlightEnabled", Boolean.toString(localFlightEnabled)}, {"hudX", Double.toString(hudX)}, {"hudY", Double.toString(hudY)},
             {"localHudColor", Integer.toString(localHudColor)}, {"realHudColor", Integer.toString(realHudColor)}
         };
         for (String[] pair : kv) properties.setProperty(pair[0], pair[1]);

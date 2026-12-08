@@ -45,7 +45,7 @@ public final class PracticeHudConfig {
         for (int p : COOLDOWN_PRESETS) if (p > current) return p;
         return COOLDOWN_PRESETS[0];
     }
-    public static String settingLabel(int id, int em, int red, boolean hud, double range, int lc, int rc, int cd) {
+    public static String settingLabel(int id, int em, int red, boolean hud, double range, int lc, int rc, int cd, boolean flight) {
         switch (id) {
             case 0: return "Emerald Slot: " + em;
             case 1: return "Red Dye Slot: " + red;
@@ -53,12 +53,14 @@ public final class PracticeHudConfig {
             case 3: return "TP Max Range: " + (int) range;
             case 4: return "Local Color: " + colorName(lc);
             case 5: return "Real Color: " + colorName(rc);
-            default: return "TP Cooldown: " + cd + "t";
+            case 6: return "TP Cooldown: " + cd + "t";
+            default: return "Local Flight: " + (flight ? "ON" : "OFF");
         }
     }
     public static String[] helpLines() {
         return new String[] {
             "Commands:", "  /caport - Open the Caport config menu",
+            "  /caport flight [on|off] - Toggle Local Practice flight",
             "  /caport help - Show all Caport commands and basic functions",
             "Keys (Options -> Controls -> caport): H (TP onto block), J (TP into block), Z (Pressure plate TP), I (Local Practice), O (Real Practice)"
         };

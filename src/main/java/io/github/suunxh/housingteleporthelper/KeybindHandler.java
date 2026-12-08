@@ -25,7 +25,8 @@ public final class KeybindHandler implements CaportEngine.Host {
         new KeyBinding("key.housingteleporthelper.plate", Keyboard.KEY_Z, "key.categories.housingteleporthelper"),
         new KeyBinding("key.housingteleporthelper.config", 0, "key.categories.housingteleporthelper"),
         new KeyBinding("key.housingteleporthelper.real_practice", Keyboard.KEY_O, "key.categories.housingteleporthelper"),
-        new KeyBinding("key.housingteleporthelper.local_practice", Keyboard.KEY_I, "key.categories.housingteleporthelper")
+        new KeyBinding("key.housingteleporthelper.local_practice", Keyboard.KEY_I, "key.categories.housingteleporthelper"),
+        new KeyBinding("key.housingteleporthelper.local_flight", 0, "key.categories.housingteleporthelper")
     };
     private final Minecraft mc = Minecraft.getMinecraft();
     private final ModConfiguration config;
@@ -40,6 +41,7 @@ public final class KeybindHandler implements CaportEngine.Host {
 
     public KeybindHandler(ModConfiguration config) { this.config = config; for (KeyBinding kb : keys) ClientRegistry.registerKeyBinding(kb); }
     public void requestOpenConfig() { engine.requestOpenConfig(); }
+    public void setLocalFlight(Boolean enabled) { if (enabled == null) engine.toggleLocalFlight(this); else engine.setLocalFlight(this, enabled); }
     public PracticeMode activeMode() { return engine.session.mode(); }
     public int localSelectedSlot() { return engine.localSelectedSlot(); }
     public boolean isHoldingVirtualTool() { return engine.isHoldingVirtualTool(this); }
