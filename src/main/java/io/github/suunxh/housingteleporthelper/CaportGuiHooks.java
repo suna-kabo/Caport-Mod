@@ -52,25 +52,26 @@ public final class CaportGuiHooks {
 
     @SubscribeEvent public void onMouseInput(MouseEvent event) {
         Minecraft mc = Minecraft.getMinecraft();
+        int useCode = mc.gameSettings.keyBindUseItem.getKeyCode();
+        boolean isUseMouse = (useCode < 0 && event.button == useCode + 100) || event.button == 1;
         if (handler.activeMode() == PracticeMode.LOCAL && mc.currentScreen == null && mc.inGameHasFocus) {
             if (event.dwheel != 0 && handler.handleMouseWheel(event.dwheel)) {
                 event.setCanceled(true);
                 return;
             }
-            if (event.button >= 0) {
-                int useCode = mc.gameSettings.keyBindUseItem.getKeyCode();
-                boolean isUseMouse = (useCode < 0 && event.button == useCode + 100) || event.button == 1;
+            int attackCode = mc.gameSettings.keyBindAttack.getKeyCode();
+            int pickCode = mc.gameSettings.keyBindPickBlock.getKeyCode();
+            boolean isAttackMouse = (attackCode < 0 && event.button == attackCode + 100) || event.button == 0;
+            boolean isPickMouse = (pickCode < 0 && event.button == pickCode + 100) || event.button == 2;
+            if (isUseMouse || isAttackMouse || isPickMouse) {
                 if (isUseMouse && event.buttonstate) {
                     handler.handlePracticeRightClick();
                 }
                 event.setCanceled(true);
-                return;
             }
+            return;
         }
-        int useCode = mc.gameSettings.keyBindUseItem.getKeyCode();
-        boolean isUseMouse = useCode < 0 && event.button == useCode + 100;
-        if (!isUseMouse && event.button != 1) return;
-        if (event.buttonstate && handler.handlePracticeRightClick()) {
+        if (isUseMouse && event.buttonstate && handler.handlePracticeRightClick()) {
             event.setCanceled(true);
         }
     }

@@ -18,8 +18,13 @@ public final class LocalPracticeSimulator {
     private boolean onGround;
     private boolean sneaking;
     private boolean sprinting;
+    private int jumpTicks;
 
     public void resetTo(Checkpoint cp) {
+        resetTo(cp, null);
+    }
+
+    public void resetTo(Checkpoint cp, WorldView world) {
         if (cp == null) return;
         prevX = x = cp.x;
         prevY = y = cp.y;
@@ -27,18 +32,24 @@ public final class LocalPracticeSimulator {
         prevYaw = yaw = cp.yaw;
         prevPitch = pitch = clampPitch(cp.pitch);
         vx = vy = vz = 0.0;
-        onGround = false;
         sneaking = false;
         sprinting = false;
+        jumpTicks = 0;
+        onGround = world != null && !isBoxEmpty(world, playerBoxAt(x, y, z).offset(0, -0.05, 0));
     }
 
     public void teleportLocal(Vec3d feet) {
+        teleportLocal(feet, null);
+    }
+
+    public void teleportLocal(Vec3d feet, WorldView world) {
         if (feet == null) return;
         prevX = x = feet.x;
         prevY = y = feet.y;
         prevZ = z = feet.z;
         vx = vy = vz = 0.0;
-        onGround = false;
+        jumpTicks = 0;
+        onGround = world != null && !isBoxEmpty(world, playerBoxAt(x, y, z).offset(0, -0.05, 0));
     }
 
     public void turn(float deltaYaw, float deltaPitch) {
@@ -59,23 +70,30 @@ public final class LocalPracticeSimulator {
         this.sneaking = sneak;
         double fwd = (forward ? 1.0 : 0.0) - (back ? 1.0 : 0.0);
         double strafe = (left ? 1.0 : 0.0) - (right ? 1.0 : 0.0);
-        this.sprinting = sprint && fwd > 0.0 && !sneak;
+        boolean wasOnGround = onGround;
+        this.sprinting = (sprint || (this.sprinting && !wasOnGround)) && fwd > 0.0 && !sneak;
 
         if (sneaking) {
             fwd *= 0.3;
             strafe *= 0.3;
         }
+        fwd *= 0.98;
+        strafe *= 0.98;
 
-        if (onGround && jump) {
+        if (jumpTicks > 0) jumpTicks--;
+        if (!jump) jumpTicks = 0;
+
+        if (wasOnGround && jump && jumpTicks == 0) {
             vy = 0.42;
             if (this.sprinting) {
                 double rad = Math.toRadians(yaw);
                 vx -= Math.sin(rad) * 0.2;
                 vz += Math.cos(rad) * 0.2;
             }
-            onGround = false;
+            jumpTicks = 10;
         }
 
+        double preDrag = wasOnGround ? 0.6 * 0.91 : 0.91;
         double wishDistSq = strafe * strafe + fwd * fwd;
         if (wishDistSq >= 1e-4) {
             double wishNorm = Math.sqrt(wishDistSq);
@@ -86,7 +104,7 @@ public final class LocalPracticeSimulator {
             double sin = Math.sin(rad);
             double cos = Math.cos(rad);
             double accel;
-            if (onGround) {
+            if (wasOnGround) {
                 double slip = 0.6 * 0.91;
                 accel = (this.sprinting ? 0.13 : 0.1) * (0.16277136 / (slip * slip * slip));
             } else {
@@ -96,11 +114,25 @@ public final class LocalPracticeSimulator {
             vz += (f * cos + s * sin) * accel;
         }
 
+        boolean ladder = isOnLadder(world);
+        boolean cobweb = isInCobweb(world);
+        if (ladder) {
+            vx = clamp(vx, -0.15, 0.15);
+            vz = clamp(vz, -0.15, 0.15);
+            if (vy < -0.15) vy = -0.15;
+            if (sneaking && !jump) vy = 0.0;
+        }
+        if (cobweb) {
+            vx *= 0.25;
+            vy *= 0.05;
+            vz *= 0.25;
+        }
+
         double dx = vx;
         double dy = vy;
         double dz = vz;
 
-        if (onGround && sneaking) {
+        if (wasOnGround && sneaking) {
             double step = 0.05;
             while (dx != 0.0 && isBoxEmpty(world, playerBoxAt(x + dx, y, z).offset(0, -STEP_HEIGHT, 0))) {
                 if (Math.abs(dx) <= step) dx = 0.0;
@@ -118,18 +150,28 @@ public final class LocalPracticeSimulator {
             }
         }
 
-        moveWithCollisions(world, dx, dy, dz);
+        boolean collidedHoriz = moveWithCollisions(world, dx, dy, dz);
+
+        if (isOnLadder(world)) {
+            if (jump || collidedHoriz) {
+                vy = 0.2;
+            } else if (sneaking) {
+                vy = 0.0;
+            }
+        }
 
         vy = (vy - 0.08) * 0.98;
-        double horizDrag = onGround ? 0.546 : 0.91;
-        vx *= horizDrag;
-        vz *= horizDrag;
+        if (isOnLadder(world) && sneaking && !jump && !collidedHoriz) {
+            vy = 0.0;
+        }
+        vx *= preDrag;
+        vz *= preDrag;
         if (Math.abs(vx) < 0.003) vx = 0.0;
         if (Math.abs(vy) < 0.003) vy = 0.0;
         if (Math.abs(vz) < 0.003) vz = 0.0;
     }
 
-    private void moveWithCollisions(WorldView world, double dx, double dy, double dz) {
+    private boolean moveWithCollisions(WorldView world, double dx, double dy, double dz) {
         double origDx = dx, origDy = dy, origDz = dz;
         boolean wasOnGround = onGround;
         Box startBox = playerBoxAt(x, y, z);
@@ -171,9 +213,32 @@ public final class LocalPracticeSimulator {
         y = box.minY;
         z = (box.minZ + box.maxZ) * 0.5;
         onGround = origDy < 0.0 && Math.abs(dy - origDy) > 1e-9;
-        if (Math.abs(dx - origDx) > 1e-9) vx = 0.0;
-        if (Math.abs(dz - origDz) > 1e-9) vz = 0.0;
+        boolean collidedX = Math.abs(dx - origDx) > 1e-9;
+        boolean collidedZ = Math.abs(dz - origDz) > 1e-9;
+        if (collidedX) vx = 0.0;
+        if (collidedZ) vz = 0.0;
         if (Math.abs(dy - origDy) > 1e-9) vy = 0.0;
+        return collidedX || collidedZ;
+    }
+
+    private boolean isOnLadder(WorldView world) {
+        int bx = Vec3d.floor(x), by = Vec3d.floor(y), bz = Vec3d.floor(z);
+        return world.isClimbable(bx, by, bz) || world.isClimbable(bx, by + 1, bz);
+    }
+
+    private boolean isInCobweb(WorldView world) {
+        Box box = playerBoxAt(x, y, z);
+        int minX = Vec3d.floor(box.minX), maxX = Vec3d.floor(box.maxX);
+        int minY = Math.max(world.minY(), Vec3d.floor(box.minY)), maxY = Math.min(world.maxY() - 1, Vec3d.floor(box.maxY));
+        int minZ = Vec3d.floor(box.minZ), maxZ = Vec3d.floor(box.maxZ);
+        for (int bx = minX; bx <= maxX; bx++) {
+            for (int bz = minZ; bz <= maxZ; bz++) {
+                for (int by = minY; by <= maxY; by++) {
+                    if (world.isCobweb(bx, by, bz)) return true;
+                }
+            }
+        }
+        return false;
     }
 
     private boolean isBoxEmpty(WorldView world, Box box) {
@@ -206,6 +271,10 @@ public final class LocalPracticeSimulator {
         return result;
     }
 
+    private static double clamp(double v, double min, double max) {
+        return Math.max(min, Math.min(max, v));
+    }
+
     private static Box playerBoxAt(double px, double py, double pz) {
         return new Box(px - HALF_WIDTH, py, pz - HALF_WIDTH, px + HALF_WIDTH, py + HEIGHT, pz + HALF_WIDTH);
     }
@@ -224,6 +293,7 @@ public final class LocalPracticeSimulator {
     public float pitch() { return pitch; }
     public boolean onGround() { return onGround; }
     public boolean sneaking() { return sneaking; }
+    public boolean sprinting() { return sprinting; }
     public float eyeHeight() { return sneaking ? 1.54F : 1.62F; }
 
     public double interpolatedX(float pt) { return prevX + (x - prevX) * pt; }
