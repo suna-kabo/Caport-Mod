@@ -7,7 +7,10 @@ public class TargetAndSafetyTest {
     private final DestinationValidator validator = new DestinationValidator(0.6, 1.8);
     private final BlockTargetService target = new BlockTargetService();
     private BlockTargetService.Result aim(FakeWorld world, double range) {
-        return target.target(world, new Vec3d(0.5, 64.5, 0.5), new Vec3d(0, 0, 1), range, validator);
+        return target.target(world, new Vec3d(0.5, 64.5, 0.5), new Vec3d(0, 0, 1), range, validator, BlockTargetService.TargetMode.ONTO);
+    }
+    private BlockTargetService.Result aimInto(FakeWorld world, double range) {
+        return target.target(world, new Vec3d(0.5, 64.5, 0.5), new Vec3d(0, 0, 1), range, validator, BlockTargetService.TargetMode.INTO);
     }
     @Test public void ordinaryFullBlock() {
         Destination d = aim(new FakeWorld().solid(0, 64, 5), 100).destination;
@@ -21,13 +24,16 @@ public class TargetAndSafetyTest {
     @Test public void includesExactMaximumRayDistance() { assertNotNull(aim(new FakeWorld().solid(0, 64, 5), 4.5).destination); }
     @Test public void excludesBeyondRayDistance() { assertEquals(BlockTargetService.Failure.NO_TARGET, aim(new FakeWorld().solid(0, 64, 5), 4.49).failure); }
     @Test public void unloadedRayStops() { assertEquals(BlockTargetService.Failure.UNLOADED, aim(new FakeWorld().unload(0, 1), 100).failure); }
-    @Test public void obstructedFullBlockUsesEmbeddedDestination() {
-        Destination d = aim(new FakeWorld().solid(0, 64, 5).solid(0, 66, 5), 100).destination;
+    @Test public void obstructedFullBlockFailsOntoAndSucceedsInto() {
+        FakeWorld w = new FakeWorld().solid(0, 64, 5).solid(0, 66, 5);
+        assertEquals(BlockTargetService.Failure.UNSAFE, aim(w, 100).failure);
+        Destination d = aimInto(w, 100).destination;
         assertNotNull(d); assertEquals(Destination.Kind.RAW, d.kind); assertEquals(64, d.feet.y, 0);
     }
     @Test public void embeddedFirstHitDoesNotTargetThroughWall() {
         FakeWorld w = new FakeWorld().solid(0, 64, 2).solid(0, 65, 2).solid(0, 64, 5);
-        Destination d = aim(w, 100).destination;
+        assertEquals(BlockTargetService.Failure.UNSAFE, aim(w, 100).failure);
+        Destination d = aimInto(w, 100).destination;
         assertNotNull(d); assertEquals(2, d.blockZ); assertEquals(Destination.Kind.RAW, d.kind);
     }
     @Test public void noTarget() { assertEquals(BlockTargetService.Failure.NO_TARGET, aim(new FakeWorld(), 100).failure); }

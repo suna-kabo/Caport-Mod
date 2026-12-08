@@ -70,4 +70,18 @@ public class PlateIndexTest {
         search.advance(8192,Long.MAX_VALUE);assertTrue(search.isDone());
         assertEquals(-40,search.result().feet.y,0);
     }
+    @Test public void cachedSearchPrioritizesAimedDistantPlateOverCloserOverheadPlate() {
+        FakeWorld world = new FakeWorld().plate(0, 67, 1).plate(0, 64, 10);
+        PressurePlateIndex index = new PressurePlateIndex();
+        index.prepare(world, origin, 16);
+        for (int i = 0; !index.isReady() && i < 100; i++) index.advance(world, 8192, Long.MAX_VALUE);
+        assertTrue(index.isReady());
+        Vec3d eye = new Vec3d(0.5, 65.62, 0.5);
+        Vec3d look = new Vec3d(0, 64.05 - 65.62, 10.0);
+        PlateSearch search = index.search(world, validator, origin, 0, 16, 30, eye, look);
+        assertTrue(search instanceof CachedPressurePlateSearch);
+        search.advance(8192, Long.MAX_VALUE);
+        assertTrue(search.isDone());
+        assertEquals(10, search.result().blockZ);
+    }
 }

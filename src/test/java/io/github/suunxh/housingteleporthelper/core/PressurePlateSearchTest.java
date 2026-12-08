@@ -60,4 +60,20 @@ public class PressurePlateSearchTest {
         PressurePlateSearchService s = new PressurePlateSearchService(w, validator, origin, 0, 64, 30);
         s.advance(8192, 0); assertEquals(0, w.loadChecks);
     }
+    @Test public void aimedDistantPlateBeatsCloserOverheadPlate() {
+        FakeWorld w = new FakeWorld().plate(0, 67, 1).plate(0, 64, 10);
+        Vec3d eye = new Vec3d(0.5, 65.62, 0.5);
+        Vec3d look = new Vec3d(0, 64.05 - 65.62, 10.0);
+        PressurePlateSearchService s = new PressurePlateSearchService(w, validator, origin, 0, 64, 30, eye, look);
+        while (!s.isDone()) s.advance(8192, Long.MAX_VALUE);
+        assertEquals(10, s.result().blockZ);
+    }
+    @Test public void fallsBackToNearestPlateWhenNotAimingAtAny() {
+        FakeWorld w = new FakeWorld().plate(0, 67, 1).plate(0, 64, 10);
+        Vec3d eye = new Vec3d(0.5, 65.62, 0.5);
+        Vec3d look = new Vec3d(1, 0, 0);
+        PressurePlateSearchService s = new PressurePlateSearchService(w, validator, origin, 0, 64, 30, eye, look);
+        while (!s.isDone()) s.advance(8192, Long.MAX_VALUE);
+        assertEquals(1, s.result().blockZ);
+    }
 }

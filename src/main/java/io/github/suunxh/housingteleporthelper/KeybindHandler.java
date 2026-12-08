@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.util.MovementInput;
 import net.minecraft.util.Vec3;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
@@ -13,14 +14,20 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
 public final class KeybindHandler {
-    private final KeyBinding targetKey = new KeyBinding("key.housingteleporthelper.target", Keyboard.KEY_H, "key.categories.housingteleporthelper");
+    private final KeyBinding targetOntoKey = new KeyBinding("key.housingteleporthelper.target", Keyboard.KEY_H, "key.categories.housingteleporthelper");
+    private final KeyBinding targetIntoKey = new KeyBinding("key.housingteleporthelper.target_into", Keyboard.KEY_J, "key.categories.housingteleporthelper");
     private final KeyBinding plateKey = new KeyBinding("key.housingteleporthelper.plate", Keyboard.KEY_Z, "key.categories.housingteleporthelper");
+    private final KeyBinding configKey = new KeyBinding("key.housingteleporthelper.config", 0, "key.categories.housingteleporthelper");
+    private final KeyBinding realPracticeKey = new KeyBinding("key.housingteleporthelper.real_practice", Keyboard.KEY_O, "key.categories.housingteleporthelper");
+    private final KeyBinding localPracticeKey = new KeyBinding("key.housingteleporthelper.local_practice", Keyboard.KEY_I, "key.categories.housingteleporthelper");
     private final ModConfiguration config;
     private final ChatFeedback feedback;
     private final CommandExecutionService execution;
-    private final PressGate gate = new PressGate();
+    private final PressGate gate = new PressGate(6);
     private final BlockTargetService targetService = new BlockTargetService();
     private final WorldJoinNotice joinNotice = new WorldJoinNotice();
+    private final PracticeSession session = new PracticeSession();
+    private final LocalPracticeSimulator localSim = new LocalPracticeSimulator();
     private PlateSearch search;
     private final PressurePlateIndex plateIndex = new PressurePlateIndex();
     private PlateCacheTracker cacheTracker;
@@ -30,23 +37,167 @@ public final class KeybindHandler {
     private DestinationValidator searchValidator;
     private Vec3d searchOrigin;
     private long ticks, searchStarted;
-    private boolean configWarningShown;
+    private boolean configWarningShown, pendingOpenConfig;
+
+    private LocalPracticeCameraEntity cameraEntity;
+    private MovementInput savedMovementInput;
+    private int savedRealHotbarSlot;
+    private int localSelectedSlot;
+    private Vec3d lastRealPos;
+    private boolean renderLockActive;
+    private float savedRealYaw, savedRealPitch, savedRealPrevYaw, savedRealPrevPitch;
 
     public KeybindHandler(ModConfiguration config) {
-        this.config = config; feedback = new ChatFeedback(config); execution = new CommandExecutionService(config, feedback);
-        ClientRegistry.registerKeyBinding(targetKey); ClientRegistry.registerKeyBinding(plateKey);
+        this.config = config;
+        this.feedback = new ChatFeedback(config);
+        this.execution = new CommandExecutionService(config, feedback);
+        ClientRegistry.registerKeyBinding(targetOntoKey);
+        ClientRegistry.registerKeyBinding(targetIntoKey);
+        ClientRegistry.registerKeyBinding(plateKey);
+        ClientRegistry.registerKeyBinding(configKey);
+        ClientRegistry.registerKeyBinding(realPracticeKey);
+        ClientRegistry.registerKeyBinding(localPracticeKey);
     }
+
+    public void requestOpenConfig() { pendingOpenConfig = true; }
+    public PracticeMode activeMode() { return session.mode(); }
+    public int localSelectedSlot() { return localSelectedSlot; }
+
+    public boolean isHoldingVirtualTool() {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.thePlayer == null || session.mode() == PracticeMode.NONE) return false;
+        int slot = session.isLocal() ? localSelectedSlot : mc.thePlayer.inventory.currentItem;
+        return session.actionForHotbarSlot(slot, config.emeraldSlot, config.redDyeSlot)
+                != PracticeSession.VirtualAction.NONE;
+    }
+
+    public boolean handleMouseWheel(int dwheel) {
+        if (!session.isLocal() || dwheel == 0) return false;
+        int dir = dwheel > 0 ? -1 : 1;
+        localSelectedSlot = (localSelectedSlot + dir + 9) % 9;
+        return true;
+    }
+
+    public boolean handlePracticeRightClick() {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.thePlayer == null || mc.theWorld == null || mc.currentScreen != null || !mc.inGameHasFocus) return false;
+        if (session.isLocal()) {
+            PracticeSession.VirtualAction action = session.actionForHotbarSlot(
+                    localSelectedSlot, config.emeraldSlot, config.redDyeSlot);
+            if (action == PracticeSession.VirtualAction.SAVE_CHECKPOINT) {
+                session.saveActiveCheckpoint(localSim.currentCheckpoint());
+                feedback.show("Local checkpoint saved.");
+            } else if (action == PracticeSession.VirtualAction.RETURN_CHECKPOINT) {
+                Checkpoint cp = session.activeCheckpoint();
+                if (cp != null) {
+                    localSim.resetTo(cp);
+                    if (cameraEntity != null) cameraEntity.syncFrom(localSim);
+                }
+            }
+            return true;
+        }
+        if (session.mode() != PracticeMode.REAL) return false;
+        PracticeSession.VirtualAction action = session.actionForHotbarSlot(
+                mc.thePlayer.inventory.currentItem, config.emeraldSlot, config.redDyeSlot);
+        if (action == PracticeSession.VirtualAction.NONE) return false;
+        if (action == PracticeSession.VirtualAction.SAVE_CHECKPOINT) {
+            session.saveActiveCheckpoint(poseOf(mc.thePlayer));
+            feedback.show("Checkpoint saved.");
+            return true;
+        }
+        Checkpoint cp = session.activeCheckpoint();
+        if (cp != null) {
+            try {
+                String cmd = cp.formatTeleportCommand(config.commandTemplate, config.precision,
+                        config.integerOnly, config.includeYawPitch);
+                execution.executeRawCommand(cmd, ticks);
+            } catch (IllegalArgumentException e) {
+                feedback.show("Invalid command configuration.");
+            }
+        }
+        return true;
+    }
+
+    @SubscribeEvent public void onRenderTick(TickEvent.RenderTickEvent event) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (!session.isLocal() || mc.thePlayer == null) {
+            renderLockActive = false;
+            return;
+        }
+        if (event.phase == TickEvent.Phase.START) {
+            savedRealYaw = mc.thePlayer.rotationYaw;
+            savedRealPitch = mc.thePlayer.rotationPitch;
+            savedRealPrevYaw = mc.thePlayer.prevRotationYaw;
+            savedRealPrevPitch = mc.thePlayer.prevRotationPitch;
+            renderLockActive = true;
+        } else if (renderLockActive) {
+            float dYaw = mc.thePlayer.rotationYaw - savedRealYaw;
+            float dPitch = mc.thePlayer.rotationPitch - savedRealPitch;
+            if (dYaw != 0.0F || dPitch != 0.0F) {
+                localSim.turn(dYaw, dPitch);
+                if (cameraEntity != null) cameraEntity.syncFrom(localSim);
+            }
+            mc.thePlayer.rotationYaw = savedRealYaw;
+            mc.thePlayer.rotationPitch = savedRealPitch;
+            mc.thePlayer.prevRotationYaw = savedRealPrevYaw;
+            mc.thePlayer.prevRotationPitch = savedRealPrevPitch;
+            renderLockActive = false;
+        }
+    }
+
     @SubscribeEvent public void onClientTick(TickEvent.ClientTickEvent event) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (event.phase == TickEvent.Phase.START) {
+            if (session.isLocal() && mc.thePlayer != null) {
+                for (int i = 0; i < mc.gameSettings.keyBindsHotbar.length; i++) {
+                    KeyBinding kb = mc.gameSettings.keyBindsHotbar[i];
+                    boolean pressed = false;
+                    while (kb.isPressed()) pressed = true;
+                    if (pressed && mc.currentScreen == null && mc.inGameHasFocus) localSelectedSlot = i;
+                }
+                while (mc.gameSettings.keyBindAttack.isPressed()) { }
+                while (mc.gameSettings.keyBindUseItem.isPressed()) { }
+                while (mc.gameSettings.keyBindPickBlock.isPressed()) { }
+                mc.thePlayer.inventory.currentItem = savedRealHotbarSlot;
+            }
+            return;
+        }
         if (event.phase != TickEvent.Phase.END) return;
         ticks++;
-        Minecraft mc = Minecraft.getMinecraft();
-        if (joinNotice.shouldShow(mc.theWorld, mc.thePlayer != null))
-            feedback.show("Mod successfully loaded. /caport status shows your current mode.");
+        Object connectionKey = mc.theWorld == null ? null : (mc.getNetHandler() != null ? mc.getNetHandler() : mc);
+        if (joinNotice.shouldShow(connectionKey, mc.thePlayer != null)) {
+            feedback.show("Caport loaded.");
+            if (!config.onboardingShown) {
+                feedback.show("First time? Use /caport for settings, /caport help for commands, and Options -> Controls for keybinds.");
+                config.markOnboardingShown();
+            }
+        }
         if (mc.theWorld != previousWorld) {
-            cancelSearch(); execution.reset(); plateIndex.clear();
+            exitLocalPractice(mc, null);
+            cancelSearch(); execution.reset(); plateIndex.clear(); session.resetSession();
             if (cacheTracker != null) cacheTracker.close();
             cacheTracker = mc.theWorld == null ? null : new PlateCacheTracker(mc.theWorld, plateIndex);
             previousWorld = mc.theWorld;
+        }
+        if (session.isLocal()) {
+            if (mc.thePlayer == null || mc.theWorld == null) {
+                exitLocalPractice(mc, null);
+                session.resetSession();
+            } else if (mc.thePlayer.isDead || mc.thePlayer.getHealth() <= 0.0F) {
+                exitLocalPractice(mc, "Local Practice exited (player died).");
+            } else {
+                Vec3d curReal = new Vec3d(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ);
+                if (lastRealPos != null && curReal.distanceSquared(lastRealPos) > 9.0) {
+                    exitLocalPractice(mc, "Local Practice exited (server teleport).");
+                } else {
+                    lastRealPos = curReal;
+                }
+            }
+        }
+        if (pendingOpenConfig && mc.thePlayer != null && mc.currentScreen == null) {
+            pendingOpenConfig = false;
+            mc.displayGuiScreen(new CaportConfigScreen(null, config));
+            return;
         }
         boolean enabled = mc.thePlayer != null && mc.theWorld != null && mc.currentScreen == null && mc.inGameHasFocus;
         if (mc.thePlayer != null && mc.theWorld != null && search == null) {
@@ -54,38 +205,89 @@ public final class KeybindHandler {
             plateIndex.prepare(cacheView, new Vec3d(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ), config.plateRange);
             plateIndex.advance(cacheView, 8192, 2_000_000L);
         }
-        // Drain vanilla press counters, then use physical rising edges to prevent held-key repeat.
-        while (targetKey.isPressed()) { }
+        while (targetOntoKey.isPressed()) { }
+        while (targetIntoKey.isPressed()) { }
         while (plateKey.isPressed()) { }
-        PressGate.Presses presses = gate.update(targetKey.getKeyCode(), plateKey.getKeyCode(),
-                down(targetKey.getKeyCode()), down(plateKey.getKeyCode()), enabled);
+        while (configKey.isPressed()) { }
+        while (realPracticeKey.isPressed()) { }
+        while (localPracticeKey.isPressed()) { }
+        boolean[] conflictOut = new boolean[1];
+        boolean[] triggers = gate.updateMany(
+                new int[] { targetOntoKey.getKeyCode(), targetIntoKey.getKeyCode(), plateKey.getKeyCode(),
+                        configKey.getKeyCode(), realPracticeKey.getKeyCode(), localPracticeKey.getKeyCode() },
+                new boolean[] { down(targetOntoKey.getKeyCode()), down(targetIntoKey.getKeyCode()), down(plateKey.getKeyCode()),
+                        down(configKey.getKeyCode()), down(realPracticeKey.getKeyCode()), down(localPracticeKey.getKeyCode()) },
+                enabled, conflictOut);
+        boolean pressOnto = triggers[0], pressInto = triggers[1], pressPlate = triggers[2],
+                pressConfig = triggers[3], pressReal = triggers[4], pressLocal = triggers[5];
         if (enabled && config.corrected && !configWarningShown) {
-            feedback.show("Invalid command/configuration values were restored to safe defaults."); configWarningShown = true;
+            feedback.show("Invalid configuration values were restored to safe defaults."); configWarningShown = true;
         }
-        if (presses.conflict) { cancelSearch(); feedback.show("Actions share a key. Assign different keys in Controls."); }
-        if (presses.target || presses.plate) {
+        if (conflictOut[0]) { cancelSearch(); feedback.show("Actions share a key. Assign different keys in Controls."); }
+        if (pressConfig) {
+            cancelSearch();
+            mc.displayGuiScreen(new CaportConfigScreen(null, config));
+            return;
+        }
+        if (pressReal) {
+            cancelSearch();
+            if (session.isLocal()) exitLocalPractice(mc, null);
+            PracticeMode next = session.toggleReal(poseOf(mc.thePlayer));
+            if (next == PracticeMode.REAL) {
+                feedback.show("Real Practice enabled. Right-click Emerald (slot " + config.emeraldSlot
+                        + ") to save, Red Dye (slot " + config.redDyeSlot + ") to return.");
+            } else {
+                feedback.show("Real Practice disabled.");
+            }
+        }
+        if (pressLocal) {
+            cancelSearch();
+            if (session.isLocal()) {
+                exitLocalPractice(mc, "Local Practice disabled.");
+            } else {
+                enterLocalPractice(mc);
+            }
+        }
+        if (session.isLocal() && mc.thePlayer != null && mc.theWorld != null) {
+            boolean fwd = enabled && down(mc.gameSettings.keyBindForward.getKeyCode());
+            boolean back = enabled && down(mc.gameSettings.keyBindBack.getKeyCode());
+            boolean left = enabled && down(mc.gameSettings.keyBindLeft.getKeyCode());
+            boolean right = enabled && down(mc.gameSettings.keyBindRight.getKeyCode());
+            boolean jump = enabled && down(mc.gameSettings.keyBindJump.getKeyCode());
+            boolean sneak = enabled && down(mc.gameSettings.keyBindSneak.getKeyCode());
+            boolean sprint = enabled && down(mc.gameSettings.keyBindSprint.getKeyCode());
+            localSim.tick(new MinecraftWorldView(mc.theWorld, mc.thePlayer), fwd, back, left, right, jump, sneak, sprint);
+            if (cameraEntity != null) cameraEntity.syncFrom(localSim);
+        }
+        if (pressOnto || pressInto || pressPlate) {
             cancelSearch();
             MinecraftWorldView view = new MinecraftWorldView(mc.theWorld, mc.thePlayer);
             DestinationValidator validator = new DestinationValidator(mc.thePlayer.width, mc.thePlayer.height);
-            if (presses.target) {
-                Vec3 eye = mc.thePlayer.getPositionEyes(1.0F), look = mc.thePlayer.getLook(1.0F);
-                BlockTargetService.Result result = targetService.target(view, vector(eye), vector(look), config.targetRange, validator);
-                if (result.destination != null) execution.execute(result.destination, view, validator, ticks);
+            Vec3d eye = session.isLocal() ? localSim.eyePosition(1.0F) : vector(mc.thePlayer.getPositionEyes(1.0F));
+            Vec3d look = session.isLocal() ? localSim.lookVector() : vector(mc.thePlayer.getLook(1.0F));
+            Vec3d origin = session.isLocal() ? localSim.position() : new Vec3d(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ);
+            float yaw = session.isLocal() ? localSim.yaw() : mc.thePlayer.rotationYaw;
+            if (pressOnto || pressInto) {
+                BlockTargetService.TargetMode mode = pressInto
+                        ? BlockTargetService.TargetMode.INTO : BlockTargetService.TargetMode.ONTO;
+                BlockTargetService.Result result = targetService.target(view, eye, look, config.targetRange, validator, mode);
+                if (result.destination != null) applyTeleport(result.destination, view, validator);
                 else if (result.failure == BlockTargetService.Failure.UNLOADED) feedback.show("Destination in unloaded chunk.");
                 else if (result.failure == BlockTargetService.Failure.UNSAFE) feedback.show("Unsafe destination.");
                 else feedback.show("No target block found within range.");
             } else {
                 searchWorld = mc.theWorld; searchPlayer = mc.thePlayer; searchView = view; searchValidator = validator;
-                searchOrigin = new Vec3d(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ);
+                searchOrigin = origin;
                 searchStarted = ticks;
-                search = plateIndex.search(view, validator, searchOrigin, mc.thePlayer.rotationYaw,
-                        config.plateRange, config.coneHalfAngle);
+                search = plateIndex.search(view, validator, searchOrigin, yaw,
+                        config.plateRange, config.coneHalfAngle, eye, look);
             }
         }
         if (search == null) return;
-        // Never complete a stale action after a GUI, respawn, world change, movement, or timeout.
+        Vec3d currentOrigin = session.isLocal() ? localSim.position()
+                : new Vec3d(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ);
         if (!enabled || mc.theWorld != searchWorld || mc.thePlayer != searchPlayer || ticks - searchStarted > 200
-                || searchOrigin.distanceSquared(new Vec3d(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ)) > 0.25
+                || searchOrigin.distanceSquared(currentOrigin) > 0.25
                 || Math.abs(mc.thePlayer.width - 0.6F) > 0.01 || Math.abs(mc.thePlayer.height - 1.8F) > 0.01) {
             cancelSearch(); if (enabled) feedback.show("Pressure plate search cancelled. Stand still and press again."); return;
         }
@@ -97,9 +299,70 @@ public final class KeybindHandler {
             DestinationValidator validator = searchValidator;
             cancelSearch();
             if (destination == null) feedback.show("No pressure plate found in range and facing cone.");
-            else execution.execute(destination, view, validator, ticks);
+            else applyTeleport(destination, view, validator);
         }
     }
+
+    private void applyTeleport(Destination destination, MinecraftWorldView view, DestinationValidator validator) {
+        if (session.isLocal()) {
+            if (!validator.unchanged(view, destination)) {
+                feedback.show("Unsafe destination: the target changed.");
+                return;
+            }
+            localSim.teleportLocal(destination.feet);
+            if (cameraEntity != null) cameraEntity.syncFrom(localSim);
+            return;
+        }
+        execution.execute(destination, view, validator, ticks);
+    }
+
+    private void enterLocalPractice(Minecraft mc) {
+        Checkpoint entry = poseOf(mc.thePlayer);
+        session.toggleLocal(entry);
+        localSim.resetTo(entry);
+        localSelectedSlot = config.emeraldSlot - 1;
+        savedRealHotbarSlot = mc.thePlayer.inventory.currentItem;
+        lastRealPos = new Vec3d(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ);
+        savedMovementInput = mc.thePlayer.movementInput;
+        mc.thePlayer.movementInput = new MovementInput() {
+            @Override public void updatePlayerMoveState() {
+                moveStrafe = 0.0F;
+                moveForward = 0.0F;
+                jump = false;
+                sneak = false;
+            }
+        };
+        cameraEntity = new LocalPracticeCameraEntity(mc.theWorld);
+        cameraEntity.syncFrom(localSim);
+        mc.setRenderViewEntity(cameraEntity);
+        feedback.show("Local Practice enabled. Right-click Emerald (slot " + config.emeraldSlot
+                + ") to save, Red Dye (slot " + config.redDyeSlot + ") to reset.");
+    }
+
+    private void exitLocalPractice(Minecraft mc, String reason) {
+        if (!session.isLocal() && cameraEntity == null && savedMovementInput == null) return;
+        if (session.isLocal()) session.exit();
+        if (mc.thePlayer != null) {
+            if (savedMovementInput != null) {
+                mc.thePlayer.movementInput = savedMovementInput;
+            }
+            mc.thePlayer.inventory.currentItem = savedRealHotbarSlot;
+            if (mc.getRenderViewEntity() == cameraEntity) {
+                mc.setRenderViewEntity(mc.thePlayer);
+            }
+        }
+        savedMovementInput = null;
+        cameraEntity = null;
+        lastRealPos = null;
+        renderLockActive = false;
+        KeyBinding.unPressAllKeys();
+        if (reason != null) feedback.show(reason);
+    }
+
+    private static Checkpoint poseOf(EntityPlayerSP p) {
+        return new Checkpoint(p.posX, p.posY, p.posZ, p.rotationYaw, p.rotationPitch);
+    }
+
     private void cancelSearch() { search = null; searchWorld = null; searchPlayer = null; searchView = null; searchValidator = null; searchOrigin = null; }
     private static Vec3d vector(Vec3 v) { return new Vec3d(v.xCoord, v.yCoord, v.zCoord); }
     private static boolean down(int code) {

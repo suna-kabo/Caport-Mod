@@ -1,20 +1,26 @@
 package io.github.suunxh.housingteleporthelper.core;
 
-/** Bounded incremental scan with immutable position/yaw snapshot. No per-tick idle scan. */
+/** Bounded incremental scan with immutable position/yaw/aim snapshot. No per-tick idle scan. */
 public final class PressurePlateSearchService implements PlateSearch {
     private final WorldView world;
     private final DestinationValidator validator;
     private final Vec3d origin;
     private final double forwardX, forwardZ, cosine, radiusSquared;
     private final int minX, maxX, minZ, maxZ;
+    private final PlateAimScorer scorer;
     private int x, z, y, maxY;
     private boolean columnReady, done;
-    private Destination best;
-    private double bestDistance = Double.POSITIVE_INFINITY, bestDot = -1;
 
     public PressurePlateSearchService(WorldView world, DestinationValidator validator, Vec3d origin,
                                       double yawDegrees, double radius, double halfAngle) {
+        this(world, validator, origin, yawDegrees, radius, halfAngle, null, null);
+    }
+
+    public PressurePlateSearchService(WorldView world, DestinationValidator validator, Vec3d origin,
+                                      double yawDegrees, double radius, double halfAngle,
+                                      Vec3d eye, Vec3d look) {
         this.world = world; this.validator = validator; this.origin = origin;
+        this.scorer = new PlateAimScorer(eye, look);
         double yaw = Math.toRadians(yawDegrees);
         forwardX = -Math.sin(yaw); forwardZ = Math.cos(yaw);
         cosine = Math.cos(Math.toRadians(halfAngle)); radiusSquared = radius * radius;
@@ -55,28 +61,20 @@ public final class PressurePlateSearchService implements PlateSearch {
             if (distance > radiusSquared + 1e-9) continue;
             double dx = candidate.feet.x - origin.x, dz = candidate.feet.z - origin.z;
             double dot = (dx * forwardX + dz * forwardZ) / Math.sqrt(dx * dx + dz * dz);
-            if (better(candidate, distance, dot)) {
-                best = candidate; bestDistance = distance; bestDot = dot;
-            }
+            scorer.consider(candidate, distance, dot);
         }
     }
+
     private boolean inCone(double dx, double dz, double squared) {
         double dot = dx * forwardX + dz * forwardZ;
         return dot > 0 && dot + 1e-9 >= cosine * Math.sqrt(squared);
     }
-    private boolean better(Destination d, double distance, double dot) {
-        if (best == null || distance < bestDistance - 1e-9) return true;
-        if (Math.abs(distance - bestDistance) > 1e-9) return false;
-        if (dot > bestDot + 1e-9) return true;
-        if (Math.abs(dot - bestDot) > 1e-9) return false;
-        if (d.blockX != best.blockX) return d.blockX < best.blockX;
-        if (d.blockY != best.blockY) return d.blockY < best.blockY;
-        return d.blockZ < best.blockZ;
-    }
+
     private void nextColumn() {
         columnReady = false;
         if (++z > maxZ) { z = minZ; if (++x > maxX) done = true; }
     }
+
     public boolean isDone() { return done; }
-    public Destination result() { return done ? best : null; }
+    public Destination result() { return done ? scorer.best : null; }
 }

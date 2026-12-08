@@ -2,48 +2,47 @@ package io.github.suunxh.housingteleporthelper;
 
 import io.github.suunxh.housingteleporthelper.core.*;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiChat;
-import net.minecraft.client.multiplayer.ServerData;
 
 public final class CommandExecutionService {
     private final ModConfiguration config;
     private final ChatFeedback feedback;
     private final TeleportPreparation preparation = new TeleportPreparation();
     private final CommandDelivery delivery = new CommandDelivery();
-    public CommandExecutionService(ModConfiguration config, ChatFeedback feedback) { this.config = config; this.feedback = feedback; }
+
+    public CommandExecutionService(ModConfiguration config, ChatFeedback feedback) {
+        this.config = config;
+        this.feedback = feedback;
+    }
+
     public void reset() { delivery.reset(); }
+
     public void execute(Destination destination, MinecraftWorldView world, DestinationValidator validator, long tick) {
         final Minecraft mc = Minecraft.getMinecraft();
         if (mc.thePlayer == null || mc.theWorld == null || mc.currentScreen != null) return;
-        // Revalidate the block and body after an incremental search completes.
         if (!validator.unchanged(world, destination)) {
-            feedback.show("Unsafe destination: the target changed."); return;
+            feedback.show("Unsafe destination: the target changed.");
+            return;
         }
         TeleportCommandFormatter.Formatted command;
-        try { command = preparation.prepare(world, validator, destination, config.commandTemplate, config.precision, config.integerOnly); }
-        catch (TeleportPreparation.UnsafeCoordinatesException e) {
-            feedback.show("Destination unavailable after coordinate rounding. Use decimal coordinates or more precision."); return;
+        try {
+            command = preparation.prepare(world, validator, destination, config.commandTemplate, config.precision, config.integerOnly);
+        } catch (TeleportPreparation.UnsafeCoordinatesException e) {
+            feedback.show("Destination unavailable after coordinate rounding. Use decimal coordinates or more precision.");
+            return;
+        } catch (IllegalArgumentException e) {
+            feedback.show("Invalid command configuration.");
+            return;
         }
-        catch (IllegalArgumentException e) { feedback.show("Invalid command configuration."); return; }
-        ServerData server = mc.getCurrentServerData();
-        boolean allowed = ExecutionPolicy.directAllowed(config.directAuthorized, mc.isSingleplayer(),
-                server == null ? "" : server.serverIP, config.directAllowedServers, config.hypixelRiskAcknowledged);
-        CommandDelivery.Outcome outcome = delivery.deliver(config.executionMode, allowed, command.command,
-                tick, config.cooldownTicks, new CommandDelivery.Sink() {
-                    @Override public void prepare(String text) { mc.displayGuiScreen(new GuiChat(text)); }
-                    @Override public void send(String text) { mc.thePlayer.sendChatMessage(text); }
-                });
-        switch (outcome) {
-            case RESTRICTED: feedback.show("Direct mode unavailable on this server; command prepared for manual confirmation."); break;
-            case COOLDOWN: feedback.show("Direct command cooldown active."); break;
-            case SENT: feedback.show("Teleport command sent once."); break;
-            default: feedback.show("Command prepared. Press Enter to send.");
-        }
-        if ((outcome == CommandDelivery.Outcome.PREPARED || outcome == CommandDelivery.Outcome.RESTRICTED)
-                && config.feedback && !config.manualModeHintShown) {
-            feedback.show("Tip: Skip Enter with " + ExecutionPolicy.directModeCommand(mc.isSingleplayer(),
-                    server == null ? "" : server.serverIP) + ". Saved across restarts. Use at your own risk.");
-            config.markManualModeHintShown();
-        }
+        delivery.deliver(command.command, tick, config.cooldownTicks, new CommandDelivery.Sink() {
+            @Override public void send(String text) { mc.thePlayer.sendChatMessage(text); }
+        });
+    }
+
+    public void executeRawCommand(String command, long tick) {
+        final Minecraft mc = Minecraft.getMinecraft();
+        if (mc.thePlayer == null || mc.theWorld == null || mc.currentScreen != null) return;
+        delivery.deliver(command, tick, config.cooldownTicks, new CommandDelivery.Sink() {
+            @Override public void send(String text) { mc.thePlayer.sendChatMessage(text); }
+        });
     }
 }

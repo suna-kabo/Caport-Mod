@@ -50,11 +50,13 @@ public class ExtendedTargetTest {
         Destination d=aim(world,new Vec3d(.5,64.5,.5),new Vec3d(0,0,1));
         assertNotNull(d); assertEquals(2,d.blockZ); assertEquals(63,d.blockY);
     }
-    @Test public void unloadedSpaceBehindDecorationFallsBackToTheKnownDecoration() {
+    @Test public void unloadedSpaceBehindDecorationReportsUnloadedForOntoAndRawForInto() {
         FakeWorld world=new FakeWorld().decoration(0,64,2).unload(0,1);
-        BlockTargetService.Result r=new BlockTargetService().target(world,new Vec3d(.5,64.5,.5),new Vec3d(0,0,1),100,validator);
-        assertNotNull(r.destination); assertEquals(Destination.Kind.RAW,r.destination.kind);
-        assertEquals(2,r.destination.blockZ); assertNull(r.failure);
+        BlockTargetService.Result r=new BlockTargetService().target(world,new Vec3d(.5,64.5,.5),new Vec3d(0,0,1),100,validator,BlockTargetService.TargetMode.ONTO);
+        assertNull(r.destination); assertEquals(BlockTargetService.Failure.UNLOADED, r.failure);
+        BlockTargetService.Result into=new BlockTargetService().target(world,new Vec3d(.5,64.5,.5),new Vec3d(0,0,1),100,validator,BlockTargetService.TargetMode.INTO);
+        assertNotNull(into.destination); assertEquals(Destination.Kind.RAW, into.destination.kind);
+        assertEquals(2, into.destination.blockZ);
     }
     @Test public void attachedLadderTargetsItsStandingEdgeRatherThanClimbingSpace() {
         FakeWorld world=new FakeWorld().solid(0,64,1).solid(0,65,1);
@@ -100,11 +102,13 @@ public class ExtendedTargetTest {
         Destination d=validator.targetBlock(world,0,64,0);
         assertNotNull(d); assertEquals(64.1875,d.feet.y,0); assertTrue(validator.acceptsCoordinates(world,d,formatted(d)));
     }
-    @Test public void middleOfThreeByThreeWallUsesAimedBlockNotWallTopOrBlockBehind() {
+    @Test public void middleOfThreeByThreeWallFailsOntoAndUsesInto() {
         FakeWorld world=new FakeWorld();
         for(int x=-1;x<=1;x++)for(int y=63;y<=65;y++)world.solid(x,y,3);
         world.solid(0,64,6);
-        Destination d=aim(world,new Vec3d(.5,64.5,.5),new Vec3d(0,0,1));
+        assertEquals(BlockTargetService.Failure.UNSAFE,
+                new BlockTargetService().target(world,new Vec3d(.5,64.5,.5),new Vec3d(0,0,1),100,validator,BlockTargetService.TargetMode.ONTO).failure);
+        Destination d=new BlockTargetService().target(world,new Vec3d(.5,64.5,.5),new Vec3d(0,0,1),100,validator,BlockTargetService.TargetMode.INTO).destination;
         assertNotNull(d); assertEquals(Destination.Kind.RAW,d.kind);
         assertEquals(.5,d.feet.x,0); assertEquals(64,d.feet.y,0); assertEquals(3.5,d.feet.z,0);
         assertFalse(validator.isSafeAt(world,d.feet));
@@ -114,11 +118,13 @@ public class ExtendedTargetTest {
         Destination d=validator.targetBlock(new FakeWorld().solid(0,64,0),0,64,0);
         assertEquals(Destination.Kind.STANDING,d.kind); assertEquals(65,d.feet.y,0);
     }
-    @Test public void embeddedDestinationInvalidatedWhenWallChanges() {
+    @Test public void embeddedDestinationInvalidatedWhenTargetBlockRemoved() {
         FakeWorld world=new FakeWorld().solid(0,64,0).solid(0,65,0);
-        Destination d=validator.targetBlock(world,0,64,0);
-        world.blocks.remove(world.key(0,65,0)); assertFalse(validator.unchanged(world,d));
-        world.blocks.remove(world.key(0,64,0)); assertFalse(validator.acceptsCoordinates(world,d,d.feet));
+        Destination d=validator.rawTarget(world,0,64,0);
+        assertTrue(validator.unchanged(world,d));
+        world.blocks.remove(world.key(0,64,0));
+        assertFalse(validator.unchanged(world,d));
+        assertFalse(validator.acceptsCoordinates(world,d,d.feet));
     }
     @Test public void embeddedDestinationCannotMoveIntoAnotherVoxel() {
         FakeWorld world=new FakeWorld().solid(0,64,0).solid(0,65,0);

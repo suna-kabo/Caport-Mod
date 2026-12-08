@@ -7,10 +7,15 @@ public final class DestinationValidator {
     private final double width, height;
     public DestinationValidator(double width, double height) { this.width = width; this.height = height; }
 
+    /** Standing/climbing destination only (no raw block fallback). */
+    public Destination ontoBlock(WorldView world, int x, int y, int z) {
+        if (!validRawTarget(world, x, y, z)) return null;
+        return preferredTarget(world, x, y, z);
+    }
+
     /** Prefer a standing/climbing destination; otherwise request the aimed cell. */
     public Destination targetBlock(WorldView world, int x, int y, int z) {
-        if (!validRawTarget(world, x, y, z)) return null;
-        Destination preferred = preferredTarget(world, x, y, z);
+        Destination preferred = ontoBlock(world, x, y, z);
         return preferred != null ? preferred : rawTarget(world, x, y, z);
     }
 
@@ -47,7 +52,9 @@ public final class DestinationValidator {
     public boolean unchanged(WorldView world, Destination destination) {
         Destination current = destination.pressurePlate
                 ? standingOn(world, destination.blockX, destination.blockY, destination.blockZ, true)
-                : targetBlock(world, destination.blockX, destination.blockY, destination.blockZ);
+                : destination.kind == Destination.Kind.RAW
+                ? rawTarget(world, destination.blockX, destination.blockY, destination.blockZ)
+                : ontoBlock(world, destination.blockX, destination.blockY, destination.blockZ);
         return current != null && current.kind == destination.kind
                 && current.feet.distanceSquared(destination.feet) <= 1e-10;
     }

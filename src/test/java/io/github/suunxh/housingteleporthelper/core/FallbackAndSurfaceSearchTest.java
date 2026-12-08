@@ -9,7 +9,10 @@ public class FallbackAndSurfaceSearchTest {
     private final TeleportCommandFormatter formatter = new TeleportCommandFormatter();
 
     private Destination aim(FakeWorld world, Vec3d eye, Vec3d look, double range) {
-        return new BlockTargetService().target(world,eye,look,range,validator).destination;
+        return new BlockTargetService().target(world,eye,look,range,validator,BlockTargetService.TargetMode.ONTO).destination;
+    }
+    private Destination aimInto(FakeWorld world, Vec3d eye, Vec3d look, double range) {
+        return new BlockTargetService().target(world,eye,look,range,validator,BlockTargetService.TargetMode.INTO).destination;
     }
     private void accepted(FakeWorld world, Destination d) {
         assertNotNull(d);assertTrue(validator.unchanged(world,d));
@@ -51,15 +54,17 @@ public class FallbackAndSurfaceSearchTest {
         assertEquals(Destination.Kind.STANDING,d.kind);assertEquals(-39.5,d.feet.y,0);
         assertEquals(-5,Vec3d.floor(d.feet.x));assertEquals(-3,Vec3d.floor(d.feet.z));
     }
-    @Test public void arbitrarySelectionOnlyBlockGetsRawFallbackWithoutATypeWhitelist() {
+    @Test public void arbitrarySelectionOnlyBlockGetsIntoTargetWithoutATypeWhitelist() {
         FakeWorld world=new FakeWorld();
         world.selections.put(world.key(0,64,0),Arrays.asList(new Box(.2,64.2,.875,.8,64.8,1)));
-        Destination d=aim(world,new Vec3d(.5,64.5,-2),new Vec3d(0,0,1),10);accepted(world,d);
+        assertNull(aim(world,new Vec3d(.5,64.5,-2),new Vec3d(0,0,1),10));
+        Destination d=aimInto(world,new Vec3d(.5,64.5,-2),new Vec3d(0,0,1),10);accepted(world,d);
         assertEquals(Destination.Kind.RAW,d.kind);assertEquals(.5,d.feet.x,0);assertEquals(64,d.feet.y,0);
     }
-    @Test public void rawFallbackDoesNotRayThroughFirstObstructedPartialBlock() {
+    @Test public void rawIntoDoesNotRayThroughFirstObstructedPartialBlock() {
         FakeWorld world=new FakeWorld().shape(0,64,2,new Box(0,64,2,1,64.5,3)).solid(0,65,2).solid(0,64,5);
-        Destination d=aim(world,new Vec3d(.5,64.25,.5),new Vec3d(0,0,1),100);accepted(world,d);
+        assertNull(aim(world,new Vec3d(.5,64.25,.5),new Vec3d(0,0,1),100));
+        Destination d=aimInto(world,new Vec3d(.5,64.25,.5),new Vec3d(0,0,1),100);accepted(world,d);
         assertEquals(Destination.Kind.RAW,d.kind);assertEquals(2,d.blockZ);
     }
     @Test public void wallSignWithGroundSelectsItsAttachedWallBeforeTheFloor() {
@@ -68,23 +73,26 @@ public class FallbackAndSurfaceSearchTest {
         Destination d=aim(world,new Vec3d(.5,64.5,-2),new Vec3d(0,0,1),10);accepted(world,d);
         assertEquals(Destination.Kind.STANDING,d.kind);assertEquals(1,d.blockZ);assertEquals(65,d.feet.y,0);
     }
-    @Test public void wallSignOnObstructedWallUsesRawWallCoordinates() {
+    @Test public void wallSignOnObstructedWallFailsOntoAndSucceedsIntoSignOrWall() {
         FakeWorld world=new FakeWorld().solid(0,63,0).decoration(0,64,0).solid(0,64,1).solid(0,65,1);
         world.signSupports.put(world.key(0,64,0),new Vec3d(0,64,1));
-        Destination d=aim(world,new Vec3d(.5,64.5,-2),new Vec3d(0,0,1),10);accepted(world,d);
-        assertEquals(Destination.Kind.RAW,d.kind);assertEquals(1,d.blockZ);assertEquals(64,d.feet.y,0);
+        assertNull(aim(world,new Vec3d(.5,64.5,-2),new Vec3d(0,0,1),10));
+        Destination d=aimInto(world,new Vec3d(.5,64.5,-2),new Vec3d(0,0,1),10);accepted(world,d);
+        assertEquals(Destination.Kind.RAW,d.kind);
     }
-    @Test public void unloadedAttachmentFallsBackToKnownSignRatherThanUnknownWall() {
+    @Test public void unloadedAttachmentReportsUnloadedForOntoAndRawForInto() {
         FakeWorld world=new FakeWorld().decoration(0,64,15).unload(0,1);
         world.signSupports.put(world.key(0,64,15),new Vec3d(0,64,16));
-        BlockTargetService.Result r=new BlockTargetService().target(world,new Vec3d(.5,64.5,13),new Vec3d(0,0,1),10,validator);
-        accepted(world,r.destination);assertEquals(Destination.Kind.RAW,r.destination.kind);
-        assertEquals(15,r.destination.blockZ);assertNull(r.failure);
+        BlockTargetService.Result r=new BlockTargetService().target(world,new Vec3d(.5,64.5,13),new Vec3d(0,0,1),10,validator,BlockTargetService.TargetMode.ONTO);
+        assertNull(r.destination);assertEquals(BlockTargetService.Failure.UNLOADED,r.failure);
+        BlockTargetService.Result into=new BlockTargetService().target(world,new Vec3d(.5,64.5,13),new Vec3d(0,0,1),10,validator,BlockTargetService.TargetMode.INTO);
+        accepted(world,into.destination);assertEquals(Destination.Kind.RAW,into.destination.kind);
+        assertEquals(15,into.destination.blockZ);
     }
-    @Test public void rawFallbackKeepsRayRangeLimit() {
+    @Test public void rawIntoKeepsRayRangeLimit() {
         FakeWorld world=new FakeWorld().shape(0,64,5,new Box(0,64,5,1,64.5,6)).solid(0,65,5);
-        assertNull(aim(world,new Vec3d(.5,64.25,.5),new Vec3d(0,0,1),4.49));
-        assertEquals(Destination.Kind.RAW,aim(world,new Vec3d(.5,64.25,.5),new Vec3d(0,0,1),4.5).kind);
+        assertNull(aimInto(world,new Vec3d(.5,64.25,.5),new Vec3d(0,0,1),4.49));
+        assertEquals(Destination.Kind.RAW,aimInto(world,new Vec3d(.5,64.25,.5),new Vec3d(0,0,1),4.5).kind);
     }
     @Test public void rawCoordinatesStillRejectNonFiniteAndDifferentCells() {
         FakeWorld world=new FakeWorld().shape(0,64,0,new Box(0,64,0,1,64.5,1)).solid(0,65,0);

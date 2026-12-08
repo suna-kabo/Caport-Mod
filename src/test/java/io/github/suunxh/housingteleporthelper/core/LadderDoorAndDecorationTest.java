@@ -99,10 +99,11 @@ public class LadderDoorAndDecorationTest {
         Destination d=aim(world,new Vec3d(.5,64.3,-3),new Vec3d(0,0,1));
         accepted(world,d); assertEquals(63,d.blockY); assertEquals(64,d.feet.y,0);
     }
-    @Test public void unsupportedDecorationFallsBackWithoutInventingAStandingSurface() {
+    @Test public void unsupportedDecorationDoesNotInventStandingSurface() {
         FakeWorld world=new FakeWorld().decoration(0,64,0);
-        Destination d=aim(world,new Vec3d(.5,67,.5),new Vec3d(0,-1,0));accepted(world,d);
-        assertEquals(Destination.Kind.RAW,d.kind);assertEquals(64,d.feet.y,0);
+        assertNull(aim(world,new Vec3d(.5,67,.5),new Vec3d(0,-1,0)));
+        Destination into=new BlockTargetService().target(world,new Vec3d(.5,67,.5),new Vec3d(0,-1,0),100,validator,BlockTargetService.TargetMode.INTO).destination;
+        accepted(world,into); assertEquals(Destination.Kind.RAW,into.kind); assertEquals(64,into.feet.y,0);
     }
     @Test public void standingSignUsesGroundBelowInsteadOfItsNonCollidingBoard() {
         FakeWorld world=new FakeWorld().solid(0,63,0).decoration(0,64,0);
