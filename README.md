@@ -1,4 +1,4 @@
-<h1 align="center">caport</h1>
+<h1 align="center">Caport</h1>
 
 <p align="center">
   A client-side teleport &amp; practice helper for Minecraft Java.<br>
