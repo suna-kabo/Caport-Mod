@@ -22,6 +22,7 @@ public final class CaportEngine {
         int realHotbarSlot(); void setRealHotbarSlot(int slot);
         int[] keyCodes(boolean hotbar); boolean[] keysDown(boolean hotbar);
         int moveMask();
+        default LocalPracticeSimulator.Modifiers playerPhysicsModifiers() { return LocalPracticeSimulator.Modifiers.DEFAULT; }
         void onWorldChanged(Object newWorld);
         void onEnterLocal(); void onExitLocal(); void syncLocalCamera(boolean positionOnly);
         void openConfigScreen(); void sendCommand(String command);
@@ -165,13 +166,13 @@ public final class CaportEngine {
         if (session.isLocal() && player != null && world != null) {
             int m = enabled ? host.moveMask() : 0;
             localSim.tick(host.createWorldView(), (m & 1) != 0, (m & 2) != 0, (m & 4) != 0, (m & 8) != 0,
-                    (m & 16) != 0, (m & 32) != 0, (m & 64) != 0, cfg.localFlightEnabled());
+                    (m & 16) != 0, (m & 32) != 0, (m & 64) != 0, cfg.localFlightEnabled(), host.playerPhysicsModifiers());
             host.syncLocalCamera(true);
         }
         if (tr[0] || tr[1] || tr[2]) {
             cancelSearch();
             WorldView view = host.createWorldView();
-            DestinationValidator val = new DestinationValidator(host.playerWidth(), host.playerHeight());
+            DestinationValidator val = new DestinationValidator(host.playerWidth(), session.isLocal() ? (float) localSim.height() : host.playerHeight());
             Vec3d eye = session.isLocal() ? localSim.eyePosition(1.0F) : host.realEye(), look = session.isLocal() ? localSim.lookVector() : host.realLook();
             Vec3d origin = session.isLocal() ? localSim.position() : host.realPos();
             float yaw = session.isLocal() ? localSim.yaw() : host.realYaw();

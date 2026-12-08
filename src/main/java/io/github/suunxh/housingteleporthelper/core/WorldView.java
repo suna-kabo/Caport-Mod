@@ -18,12 +18,20 @@ public interface WorldView {
     default float blockSlipperiness(int x, int y, int z) { return 0.6F; }
     default float blockSpeedFactor(int x, int y, int z) { return 1.0F; }
     default float blockJumpFactor(int x, int y, int z) { return 1.0F; }
+    default float blockBounceRestitution(int x, int y, int z) { return isSlime(x, y, z) ? 1.0F : 0.0F; }
+    default boolean suppressesBounce(int x, int y, int z) { return false; }
     default boolean isSlime(int x, int y, int z) { return false; }
     default boolean isHoney(int x, int y, int z) { return false; }
+    default boolean isSoulSand(int x, int y, int z) { return blockSpeedFactor(x, y, z) < 0.99F && !isHoney(x, y, z); }
+    default boolean isSweetBerryBush(int x, int y, int z) { return false; }
+    default boolean isPowderSnow(int x, int y, int z) { return false; }
+    default boolean isScaffolding(int x, int y, int z) { return false; }
     default boolean isWater(int x, int y, int z) { return false; }
     default boolean isLava(int x, int y, int z) { return false; }
+    default boolean isWaterOrBubble(int x, int y, int z) { return isWater(x, y, z) || bubbleColumnDrag(x, y, z) != 0; }
     default int bubbleColumnDrag(int x, int y, int z) { return 0; }
     default Vec3d fluidFlow(int x, int y, int z) { return null; }
+    default double fluidSurfaceY(int x, int y, int z, boolean water) { return (water ? isWater(x, y, z) : isLava(x, y, z)) ? (y + 1.0) : -1.0; }
     default boolean modernFluidPhysics() { return false; }
     default boolean isTargetDecoration(int x, int y, int z) { return false; }
     default boolean isTargetPresent(int x, int y, int z) {

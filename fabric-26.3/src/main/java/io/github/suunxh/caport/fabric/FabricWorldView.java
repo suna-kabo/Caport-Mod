@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.*;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import java.util.*;
@@ -50,10 +51,22 @@ public final class FabricWorldView implements WorldView {
     @Override public float blockSlipperiness(int x, int y, int z) { return isGeometryLoaded(x, y, z) ? world.getBlockState(new BlockPos(x, y, z)).getBlock().getFriction() : 0.6F; }
     @Override public float blockSpeedFactor(int x, int y, int z) { return isGeometryLoaded(x, y, z) ? world.getBlockState(new BlockPos(x, y, z)).getBlock().getSpeedFactor() : 1.0F; }
     @Override public float blockJumpFactor(int x, int y, int z) { return isGeometryLoaded(x, y, z) ? world.getBlockState(new BlockPos(x, y, z)).getBlock().getJumpFactor() : 1.0F; }
+    @Override public float blockBounceRestitution(int x, int y, int z) { return isGeometryLoaded(x, y, z) ? world.getBlockState(new BlockPos(x, y, z)).getBlock().getBounceRestitution() : 0.0F; }
+    @Override public boolean suppressesBounce(int x, int y, int z) { return isGeometryLoaded(x, y, z) && world.getBlockState(new BlockPos(x, y, z)).is(BlockTags.SUPPRESSES_BOUNCE); }
     @Override public boolean isSlime(int x, int y, int z) { return isGeometryLoaded(x, y, z) && world.getBlockState(new BlockPos(x, y, z)).is(Blocks.SLIME_BLOCK); }
     @Override public boolean isHoney(int x, int y, int z) { return isGeometryLoaded(x, y, z) && world.getBlockState(new BlockPos(x, y, z)).is(Blocks.HONEY_BLOCK); }
+    @Override public boolean isSweetBerryBush(int x, int y, int z) { return isGeometryLoaded(x, y, z) && world.getBlockState(new BlockPos(x, y, z)).is(Blocks.SWEET_BERRY_BUSH); }
+    @Override public boolean isPowderSnow(int x, int y, int z) { return isGeometryLoaded(x, y, z) && world.getBlockState(new BlockPos(x, y, z)).is(Blocks.POWDER_SNOW); }
+    @Override public boolean isScaffolding(int x, int y, int z) { return isGeometryLoaded(x, y, z) && world.getBlockState(new BlockPos(x, y, z)).is(Blocks.SCAFFOLDING); }
     @Override public boolean isWater(int x, int y, int z) { return isLoaded(x, y, z) && world.getFluidState(new BlockPos(x, y, z)).is(FluidTags.WATER); }
     @Override public boolean isLava(int x, int y, int z) { return isLoaded(x, y, z) && world.getFluidState(new BlockPos(x, y, z)).is(FluidTags.LAVA); }
+    @Override public boolean isWaterOrBubble(int x, int y, int z) { return isWater(x, y, z) || bubbleColumnDrag(x, y, z) != 0; }
+    @Override public double fluidSurfaceY(int x, int y, int z, boolean water) {
+        if (!isLoaded(x, y, z)) return -1.0;
+        BlockPos pos = new BlockPos(x, y, z);
+        FluidState fs = world.getFluidState(pos);
+        return fs.is(water ? FluidTags.WATER : FluidTags.LAVA) ? (y + fs.getHeight(world, pos)) : -1.0;
+    }
     @Override public int bubbleColumnDrag(int x, int y, int z) {
         if (!isLoaded(x, y, z)) return 0;
         BlockState s = world.getBlockState(new BlockPos(x, y, z));

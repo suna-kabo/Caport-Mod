@@ -8,7 +8,7 @@
 <p align="center">
   <img alt="Minecraft Java 1.8.9 and 26.3" src="https://img.shields.io/badge/Minecraft_Java-1.8.9_%7C_26.3-4C9A70?style=flat-square">
   <img alt="Forge and Fabric" src="https://img.shields.io/badge/Loaders-Forge_%7C_Fabric-6C55A3?style=flat-square">
-  <img alt="Latest version 2.0.3" src="https://img.shields.io/badge/Latest-2.0.3-3977B8?style=flat-square">
+  <img alt="Latest version 2.0.4" src="https://img.shields.io/badge/Latest-2.0.4-3977B8?style=flat-square">
 </p>
 
 **1.2.0 was caport’s first official release.** Choose the download that matches your Minecraft version and mod loader. The two JARs are different.
@@ -63,7 +63,7 @@ All `/caport` commands run locally on your client and are never sent to the serv
 ## Good to know
 
 - **Server permissions & risk:** Direct `/tp` commands (`H`, `J`, `Z`, and Real Practice Red Dye) require the server to allow `/tp` (for example, Hypixel Housing with `/tp` permission). Automated `/tp` commands are client-side chat macros, and no mod can guarantee 100% immunity from server rules or anti-cheat checks. **Use at your own risk.**
-- **Local Practice accuracy:** Local Practice simulates vanilla block collisions using chunks already loaded on your client. Server-side custom effects, launch pads, moving entities, lag, or unloaded areas can cause differences between local practice and real jumps.
+- **Local Practice accuracy:** Local Practice is a client-side physics simulation over loaded chunks; it may contain bugs and may not always be 100% accurate compared to real server movement. Server-side custom effects, launch pads, moving entities, lag, or unloaded areas can also cause differences between local practice and real jumps.
 - **Saved settings:** Keybinds are saved by Minecraft. Other caport settings are saved in your game’s `config` folder (`housingteleporthelper.cfg` for Forge, `caport.properties` for Fabric).
 
 ## License

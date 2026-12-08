@@ -13,9 +13,16 @@ class FakeWorld implements WorldView {
     final Set<String> honey = new HashSet<String>();
     final Set<String> water = new HashSet<String>();
     final Set<String> lava = new HashSet<String>();
+    final Set<String> sweetBerry = new HashSet<String>();
+    final Set<String> powderSnow = new HashSet<String>();
+    final Set<String> scaffolding = new HashSet<String>();
+    final Set<String> suppressesBounceBlocks = new HashSet<String>();
     final Map<String, Float> friction = new HashMap<String, Float>();
     final Map<String, Float> speed = new HashMap<String, Float>();
     final Map<String, Float> jump = new HashMap<String, Float>();
+    final Map<String, Float> bounce = new HashMap<String, Float>();
+    final Map<String, Integer> bubbles = new HashMap<String, Integer>();
+    final Map<String, Double> fluidHeights = new HashMap<String, Double>();
     final Map<String, Vec3d> flows = new HashMap<String, Vec3d>();
     final Set<String> decorations = new HashSet<String>();
     boolean modernFluid;
@@ -41,10 +48,21 @@ class FakeWorld implements WorldView {
     @Override public float blockSlipperiness(int x, int y, int z) { Float f = friction.get(key(x, y, z)); return f != null ? f : 0.6F; }
     @Override public float blockSpeedFactor(int x, int y, int z) { Float f = speed.get(key(x, y, z)); return f != null ? f : 1.0F; }
     @Override public float blockJumpFactor(int x, int y, int z) { Float f = jump.get(key(x, y, z)); return f != null ? f : 1.0F; }
+    @Override public float blockBounceRestitution(int x, int y, int z) { Float f = bounce.get(key(x, y, z)); return f != null ? f : WorldView.super.blockBounceRestitution(x, y, z); }
+    @Override public boolean suppressesBounce(int x, int y, int z) { return suppressesBounceBlocks.contains(key(x, y, z)); }
     @Override public boolean isSlime(int x, int y, int z) { return slime.contains(key(x, y, z)); }
     @Override public boolean isHoney(int x, int y, int z) { return honey.contains(key(x, y, z)); }
+    @Override public boolean isSweetBerryBush(int x, int y, int z) { return sweetBerry.contains(key(x, y, z)); }
+    @Override public boolean isPowderSnow(int x, int y, int z) { return powderSnow.contains(key(x, y, z)); }
+    @Override public boolean isScaffolding(int x, int y, int z) { return scaffolding.contains(key(x, y, z)); }
     @Override public boolean isWater(int x, int y, int z) { return water.contains(key(x, y, z)); }
     @Override public boolean isLava(int x, int y, int z) { return lava.contains(key(x, y, z)); }
+    @Override public int bubbleColumnDrag(int x, int y, int z) { Integer d = bubbles.get(key(x, y, z)); return d != null ? d : 0; }
+    @Override public double fluidSurfaceY(int x, int y, int z, boolean isW) {
+        Double h = fluidHeights.get(key(x, y, z));
+        if (h != null && (isW ? isWater(x, y, z) : isLava(x, y, z))) return y + h;
+        return WorldView.super.fluidSurfaceY(x, y, z, isW);
+    }
     @Override public Vec3d fluidFlow(int x, int y, int z) { return flows.get(key(x, y, z)); }
     @Override public boolean modernFluidPhysics() { return modernFluid; }
     @Override public boolean isClimbable(int x, int y, int z) { return climbables.contains(key(x, y, z)); }

@@ -62,9 +62,17 @@ public final class MinecraftWorldView implements WorldView {
     @Override public boolean isCobweb(int x, int y, int z) { return isGeometryLoaded(x, y, z) && world.getBlockState(new BlockPos(x, y, z)).getBlock() == Blocks.web; }
     @Override public float blockSlipperiness(int x, int y, int z) { return isGeometryLoaded(x, y, z) ? world.getBlockState(new BlockPos(x, y, z)).getBlock().slipperiness : 0.6F; }
     @Override public float blockSpeedFactor(int x, int y, int z) { return isGeometryLoaded(x, y, z) && world.getBlockState(new BlockPos(x, y, z)).getBlock() == Blocks.soul_sand ? 0.4F : 1.0F; }
+    @Override public boolean isSoulSand(int x, int y, int z) { return isGeometryLoaded(x, y, z) && world.getBlockState(new BlockPos(x, y, z)).getBlock() == Blocks.soul_sand; }
     @Override public boolean isSlime(int x, int y, int z) { return isGeometryLoaded(x, y, z) && world.getBlockState(new BlockPos(x, y, z)).getBlock() == Blocks.slime_block; }
     @Override public boolean isWater(int x, int y, int z) { return isLoaded(x, y, z) && world.getBlockState(new BlockPos(x, y, z)).getBlock().getMaterial() == Material.water; }
     @Override public boolean isLava(int x, int y, int z) { return isLoaded(x, y, z) && world.getBlockState(new BlockPos(x, y, z)).getBlock().getMaterial() == Material.lava; }
+    @Override public double fluidSurfaceY(int x, int y, int z, boolean water) {
+        if (!isLoaded(x, y, z)) return -1.0;
+        IBlockState s = world.getBlockState(cursor.set(x, y, z));
+        if (s.getBlock().getMaterial() != (water ? Material.water : Material.lava)) return -1.0;
+        return s.getProperties().containsKey(BlockLiquid.LEVEL)
+                ? (y + 1.0) - BlockLiquid.getLiquidHeightPercent(((Integer) s.getValue(BlockLiquid.LEVEL)).intValue()) : (y + 1.0);
+    }
     @Override public Vec3d fluidFlow(int x, int y, int z) {
         if (!isWater(x, y, z)) return null;
         BlockPos pos = new BlockPos(x, y, z);

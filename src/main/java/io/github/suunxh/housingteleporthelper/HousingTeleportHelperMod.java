@@ -6,7 +6,7 @@ import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.*;
 
-@Mod(modid = HousingTeleportHelperMod.MOD_ID, name = "caport", version = "2.0.3",
+@Mod(modid = HousingTeleportHelperMod.MOD_ID, name = "caport", version = "2.0.4",
         acceptedMinecraftVersions = "[1.8.9]", clientSideOnly = true, acceptableRemoteVersions = "*")
 public final class HousingTeleportHelperMod {
     public static final String MOD_ID = "housingteleporthelper";

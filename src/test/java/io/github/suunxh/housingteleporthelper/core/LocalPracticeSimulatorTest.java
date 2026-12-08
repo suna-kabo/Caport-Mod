@@ -192,7 +192,9 @@ public class LocalPracticeSimulatorTest {
         LocalPracticeSimulator sWeb = new LocalPracticeSimulator();
         sWeb.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), web);
         sWeb.tick(web, true, false, false, false, false, false, false);
-        assertTrue("Cobweb must slow horizontal speed strongly", sWeb.z() - 0.5 < 0.05);
+        double afterEnter = sWeb.z();
+        sWeb.tick(web, true, false, false, false, false, false, false);
+        assertTrue("Cobweb 1-tick delayed trap must slow tick 2 strongly", sWeb.z() - afterEnter < 0.05);
     }
 
     @Test public void waterBuoyancyLavaDragAndHoneyJumpFactorWork() {
@@ -281,5 +283,152 @@ public class LocalPracticeSimulatorTest {
         assertTrue("Holding jump while flying must ascend", sim.y() > flyY + 0.5);
         sim.tick(w, false, false, false, false, false, false, false, false); // disabled
         assertFalse("Disabling flight must drop out of flying state immediately", sim.flying());
+    }
+
+    @Test public void modernSlimeBounceHoldingSpaceAndBedRestitutionWork() {
+        // Holding Space on high Slime bounce: 26.3 preserves full bounce (Math.max), 1.8.9 overwrites to 0.42
+        FakeWorld w26 = new FakeWorld().solid(0, 63, 0);
+        w26.slime.add(w26.key(0, 63, 0)); w26.modernFluid = true;
+        FakeWorld w18 = new FakeWorld().solid(0, 63, 0);
+        w18.slime.add(w18.key(0, 63, 0));
+
+        LocalPracticeSimulator s26 = new LocalPracticeSimulator(), s18 = new LocalPracticeSimulator();
+        s26.resetTo(new Checkpoint(0.5, 80.0, 0.5, 0.0F, 0.0F));
+        s18.resetTo(new Checkpoint(0.5, 80.0, 0.5, 0.0F, 0.0F));
+        double peak26 = 64.0, peak18 = 64.0;
+        boolean bounced26 = false, bounced18 = false;
+        for (int i = 0; i < 65; i++) {
+            s26.tick(w26, false, false, false, false, true, false, false);
+            s18.tick(w18, false, false, false, false, true, false, false);
+            if (s26.onGround()) bounced26 = true;
+            if (s18.onGround()) bounced18 = true;
+            if (bounced26 && s26.y() > peak26) peak26 = s26.y();
+            if (bounced18 && s18.y() > peak18) peak18 = s18.y();
+        }
+        assertTrue("26.3 holding Space on slime must bounce high (> 72): " + peak26, peak26 > 72.0);
+        assertTrue("1.8.9 holding Space on slime overrides bounce to normal jump (~65.25): " + peak18, peak18 < 66.0);
+
+        // Bed (0.75 restitution) bounces lower than slime
+        FakeWorld bed = new FakeWorld().solid(0, 63, 0);
+        bed.modernFluid = true; bed.bounce.put(bed.key(0, 63, 0), 0.75F);
+        LocalPracticeSimulator sBed = new LocalPracticeSimulator();
+        sBed.resetTo(new Checkpoint(0.5, 74.0, 0.5, 0.0F, 0.0F));
+        double peakBed = 64.0; boolean landedBed = false;
+        for (int i = 0; i < 45; i++) {
+            sBed.tick(bed, false, false, false, false, false, false, false);
+            if (sBed.onGround()) landedBed = true;
+            if (landedBed && sBed.y() > peakBed) peakBed = sBed.y();
+        }
+        assertTrue("Bed 0.75 restitution must bounce above floor: " + peakBed, peakBed > 66.0 && peakBed < 72.0);
+    }
+
+    @Test public void modernWaterGravityShallowJumpAndBubbleSurfaceLaunchWork() {
+        // 26.3 sinks slower in water (~0.005/tick) than 1.8.9 (0.02/tick)
+        FakeWorld w26 = flatFloor(0, 0, 0, 0), w18 = flatFloor(0, 0, 0, 0);
+        w26.modernFluid = true;
+        for (int y = 64; y <= 70; y++) { w26.water.add(w26.key(0, y, 0)); w18.water.add(w18.key(0, y, 0)); }
+        LocalPracticeSimulator s26 = new LocalPracticeSimulator(), s18 = new LocalPracticeSimulator();
+        s26.resetTo(new Checkpoint(0.5, 69.0, 0.5, 0.0F, 0.0F));
+        s18.resetTo(new Checkpoint(0.5, 69.0, 0.5, 0.0F, 0.0F));
+        for (int i = 0; i < 10; i++) {
+            s26.tick(w26, false, false, false, false, false, false, false);
+            s18.tick(w18, false, false, false, false, false, false, false);
+        }
+        assertTrue("26.3 water gravity must sink much slower than 1.8.9", s26.y() > s18.y() + 0.15);
+
+        // Shallow water (depth <= 0.4) in 26.3 performs a full ground jump instead of +0.04 swim
+        FakeWorld shallow = flatFloor(0, 0, 0, 0);
+        shallow.modernFluid = true; shallow.water.add(shallow.key(0, 64, 0)); shallow.fluidHeights.put(shallow.key(0, 64, 0), 0.25);
+        LocalPracticeSimulator sSh = new LocalPracticeSimulator();
+        sSh.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), shallow);
+        sSh.tick(shallow, false, false, false, false, true, false, false);
+        assertTrue("Shallow water (<=0.4) jump must reach >64.35 in tick 1: " + sSh.y(), sSh.y() > 64.35);
+
+        // Bubble column surface air-block boosts upward
+        FakeWorld bub = flatFloor(0, 0, 0, 0);
+        bub.modernFluid = true; bub.water.add(bub.key(0, 64, 0)); bub.bubbles.put(bub.key(0, 64, 0), 1);
+        LocalPracticeSimulator sBub = new LocalPracticeSimulator();
+        sBub.resetTo(new Checkpoint(0.5, 65.05, 0.5, 0.0F, 0.0F));
+        for (int i = 0; i < 2; i++) sBub.tick(bub, false, false, false, false, false, false, false);
+        assertTrue("Air block directly above upward bubble column must boost y", sBub.y() > 65.05);
+    }
+
+    @Test public void modernPoses15CrouchAnd06CrawlFitUnderLowCeilings() {
+        FakeWorld w = flatFloor(0, 0, 0, 4);
+        for (int z = 1; z <= 4; z++) w.shape(0, 65, z, new Box(0, 65.5, z, 1, 66.5, z + 1)); // 1.5-block gap (64.0..65.5)
+        w.modernFluid = true;
+        LocalPracticeSimulator sim = new LocalPracticeSimulator();
+        sim.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), w);
+        for (int i = 0; i < 15; i++) sim.tick(w, true, false, false, false, false, true, false);
+        assertEquals(1.5, sim.height(), 1e-6);
+        assertEquals(1.27F, sim.eyeHeight(), 1e-6);
+        assertTrue("Crouching in 26.3 must pass under 1.5-block ceiling", sim.z() > 1.2);
+
+        // Releasing sneak under 1.5-block ceiling keeps crouch pose instead of clipping
+        sim.tick(w, false, false, false, false, false, false, false);
+        assertEquals(1.5, sim.height(), 1e-6);
+    }
+
+    @Test public void legacySneakDepth1BlockvsModern06AndScaffoldingAndModifiersWork() {
+        // 1.8.9 allows sneaking down onto a 0.75-step drop (< 1.0), whereas 26.3 blocks it (> 0.6)
+        FakeWorld drop18 = new FakeWorld().solid(0, 63, 0).shape(0, 62, 1, new Box(0, 62, 1, 1, 63.25, 2));
+        FakeWorld drop26 = new FakeWorld().solid(0, 63, 0).shape(0, 62, 1, new Box(0, 62, 1, 1, 63.25, 2));
+        drop26.modernFluid = true;
+        LocalPracticeSimulator s18 = new LocalPracticeSimulator(), s26 = new LocalPracticeSimulator();
+        s18.resetTo(new Checkpoint(0.5, 64.0, 0.85, 0.0F, 0.0F), drop18);
+        s26.resetTo(new Checkpoint(0.5, 64.0, 0.85, 0.0F, 0.0F), drop26);
+        for (int i = 0; i < 12; i++) {
+            s18.tick(drop18, true, false, false, false, false, true, false);
+            s26.tick(drop26, true, false, false, false, false, true, false);
+        }
+        assertTrue("1.8.9 sneak checks 1.0 drop so walks past z=1.3", s18.z() > 1.32);
+        assertTrue("26.3 sneak checks 0.6 drop so stops before 0.75 drop", s26.z() <= 1.3 + 1e-6);
+
+        // 26.3 scaffolding allows descending when sneaking
+        FakeWorld scaf = flatFloor(0, 0, 0, 0);
+        scaf.modernFluid = true;
+        scaf.climbable(0, 64, 0, new Box(0, 64, 0, 1, 65, 1)).climbable(0, 65, 0, new Box(0, 65, 0, 1, 66, 1));
+        scaf.scaffolding.add(scaf.key(0, 65, 0)); scaf.scaffolding.add(scaf.key(0, 64, 0));
+        LocalPracticeSimulator sScaf = new LocalPracticeSimulator();
+        sScaf.resetTo(new Checkpoint(0.5, 65.5, 0.5, 0.0F, 0.0F));
+        for (int i = 0; i < 2; i++) sScaf.tick(scaf, false, false, false, false, false, true, false);
+        assertTrue("Sneaking inside scaffolding must descend", sScaf.y() < 65.5);
+
+        // Modifiers (Jump Boost + Speed) increase height and horizontal distance
+        FakeWorld flat = flatFloor(0, 0, 0, 10);
+        LocalPracticeSimulator sNorm = new LocalPracticeSimulator(), sBoost = new LocalPracticeSimulator();
+        sNorm.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), flat);
+        sBoost.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), flat);
+        LocalPracticeSimulator.Modifiers fastHigh = new LocalPracticeSimulator.Modifiers(0.14F, 0.42F, 0.2F, 0.08D, false, -1, 0.0F, false, 0.3F, false);
+        sNorm.tick(flat, true, false, false, false, true, false, true, false, LocalPracticeSimulator.Modifiers.DEFAULT);
+        sBoost.tick(flat, true, false, false, false, true, false, true, false, fastHigh);
+        assertTrue("Jump boost + speed modifier must jump higher and farther", sBoost.y() > sNorm.y() + 0.15 && sBoost.z() > sNorm.z());
+    }
+
+    @Test public void modernMinorWallGrazeKeepsSprintAndBerryBushSlows() {
+        // Grazing a wall along +Z at tiny angle in 26.3 keeps sprint
+        FakeWorld graze = flatFloor(-1, 1, 0, 4).solid(-1, 64, 1).solid(-1, 65, 1).solid(-1, 64, 2).solid(-1, 65, 2);
+        graze.modernFluid = true;
+        LocalPracticeSimulator sim = new LocalPracticeSimulator();
+        sim.resetTo(new Checkpoint(0.305, 64.0, 0.5, -2.0F, 0.0F), graze);
+        sim.tick(graze, true, false, false, false, false, false, true);
+        assertTrue("Minor horizontal graze (<8 deg) in 26.3 must keep sprint", sim.sprinting());
+
+        // Sweet berry bush slows on next tick in 26.3
+        FakeWorld berry = flatFloor(0, 0, 0, 3);
+        berry.modernFluid = true; berry.sweetBerry.add(berry.key(0, 64, 0));
+        LocalPracticeSimulator sb = new LocalPracticeSimulator();
+        sb.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), berry);
+        sb.tick(berry, true, false, false, false, false, false, false);
+        double afterEnter = sb.z();
+        sb.tick(berry, true, false, false, false, false, false, false);
+        double berryStep = sb.z() - afterEnter;
+        FakeWorld plain = flatFloor(0, 0, 0, 3); plain.modernFluid = true;
+        LocalPracticeSimulator sp = new LocalPracticeSimulator();
+        sp.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), plain);
+        sp.tick(plain, true, false, false, false, false, false, false);
+        double p1 = sp.z();
+        sp.tick(plain, true, false, false, false, false, false, false);
+        assertTrue("Sweet berry bush must slow next tick movement", berryStep < (sp.z() - p1) * 0.9);
     }
 }

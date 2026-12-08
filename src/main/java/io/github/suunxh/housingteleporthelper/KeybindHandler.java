@@ -6,8 +6,10 @@ import net.minecraft.client.audio.*;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.settings.KeyBinding;
-import net.minecraft.entity.Entity;
+import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.entity.*;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.potion.*;
 import net.minecraft.util.*;
 import net.minecraft.world.IWorldAccess;
 import net.minecraftforge.common.MinecraftForge;
@@ -114,6 +116,16 @@ public final class KeybindHandler implements CaportEngine.Host {
                 | (down(g.keyBindLeft.getKeyCode()) ? 4 : 0) | (down(g.keyBindRight.getKeyCode()) ? 8 : 0)
                 | (down(g.keyBindJump.getKeyCode()) ? 16 : 0) | (down(g.keyBindSneak.getKeyCode()) ? 32 : 0)
                 | ((down(g.keyBindSprint.getKeyCode()) || g.keyBindSprint.isKeyDown() || mc.thePlayer.isSprinting()) ? 64 : 0);
+    }
+    @Override public LocalPracticeSimulator.Modifiers playerPhysicsModifiers() {
+        EntityPlayerSP p = mc.thePlayer;
+        if (p == null) return LocalPracticeSimulator.Modifiers.DEFAULT;
+        double spd = p.getEntityAttribute(SharedMonsterAttributes.movementSpeed).getAttributeValue();
+        if (p.isSprinting()) spd /= 1.3D;
+        PotionEffect jb = p.getActivePotionEffect(Potion.jump);
+        float jumpBoost = jb != null ? (jb.getAmplifier() + 1) * 0.1F : 0.0F;
+        float waterEff = Math.min(3, Math.max(0, EnchantmentHelper.getDepthStriderModifier(p))) / 3.0F;
+        return new LocalPracticeSimulator.Modifiers((float) spd, 0.42F, jumpBoost, 0.08D, false, -1, waterEff, false, 0.3F, false);
     }
     @Override public int[] keyCodes(boolean hotbar) {
         KeyBinding[] src = hotbar ? mc.gameSettings.keyBindsHotbar : keys;

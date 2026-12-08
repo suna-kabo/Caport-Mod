@@ -9,6 +9,7 @@ public final class Box {
     public boolean containsHorizontal(double x, double z) { return x >= minX && x <= maxX && z >= minZ && z <= maxZ; }
     public boolean intersects(Box b) { return maxX > b.minX && minX < b.maxX && maxY > b.minY && minY < b.maxY && maxZ > b.minZ && minZ < b.maxZ; }
     public Box offset(double dx, double dy, double dz) { return new Box(minX + dx, minY + dy, minZ + dz, maxX + dx, maxY + dy, maxZ + dz); }
+    public Box contract(double d) { return new Box(minX + d, minY + d, minZ + d, maxX - d, maxY - d, maxZ - d); }
     public Box expand(double dx, double dy, double dz) {
         return new Box(dx < 0 ? minX + dx : minX, dy < 0 ? minY + dy : minY, dz < 0 ? minZ + dz : minZ,
                 dx > 0 ? maxX + dx : maxX, dy > 0 ? maxY + dy : maxY, dz > 0 ? maxZ + dz : maxZ);

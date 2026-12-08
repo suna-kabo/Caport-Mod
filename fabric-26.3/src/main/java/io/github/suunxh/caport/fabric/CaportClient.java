@@ -20,7 +20,10 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.*;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.*;
+import net.minecraft.world.level.block.PowderSnowBlock;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.sdl.SDLMouse;
 import java.nio.FloatBuffer;
@@ -81,7 +84,7 @@ public final class CaportClient implements ClientModInitializer, CaportEngine.Ho
                 g.fill(sx, y - 2, sx + 18, y - 1, c); g.fill(sx, y + 17, sx + 18, y + 18, c);
             }
         });
-        org.slf4j.LoggerFactory.getLogger("caport").info("caport 2.0.3 Fabric 26.3 initialized");
+        org.slf4j.LoggerFactory.getLogger("caport").info("caport 2.0.4 Fabric 26.3 initialized");
     }
 
     private static KeyMapping reg(String id, int key, KeyMapping.Category cat) { return KeyMappingHelper.registerKeyMapping(new KeyMapping(id, InputConstants.Type.KEYBOARD, key, cat)); }
@@ -143,6 +146,19 @@ public final class CaportClient implements ClientModInitializer, CaportEngine.Ho
         return (down(o.keyUp) ? 1 : 0) | (down(o.keyDown) ? 2 : 0) | (down(o.keyLeft) ? 4 : 0) | (down(o.keyRight) ? 8 : 0)
                 | (down(o.keyJump) ? 16 : 0) | (down(o.keyShift) ? 32 : 0)
                 | ((down(o.keySprint) || o.keySprint.isDown() || mc().player.isSprinting()) ? 64 : 0);
+    }
+    @Override public LocalPracticeSimulator.Modifiers playerPhysicsModifiers() {
+        var p = mc().player;
+        if (p == null) return LocalPracticeSimulator.Modifiers.DEFAULT;
+        double spd = p.getAttributeValue(Attributes.MOVEMENT_SPEED);
+        if (p.isSprinting()) spd /= 1.3;
+        var jb = p.getEffect(MobEffects.JUMP_BOOST);
+        var lev = p.getEffect(MobEffects.LEVITATION);
+        return new LocalPracticeSimulator.Modifiers((float) spd, (float) p.getAttributeValue(Attributes.JUMP_STRENGTH),
+                jb != null ? (jb.getAmplifier() + 1) * 0.1F : 0.0F, p.getAttributeValue(Attributes.GRAVITY),
+                p.hasEffect(MobEffects.SLOW_FALLING), lev != null ? lev.getAmplifier() : -1,
+                (float) p.getAttributeValue(Attributes.WATER_MOVEMENT_EFFICIENCY), p.hasEffect(MobEffects.DOLPHINS_GRACE),
+                (float) p.getAttributeValue(Attributes.SNEAKING_SPEED), PowderSnowBlock.canEntityWalkOnPowderSnow(p));
     }
     @Override public int[] keyCodes(boolean hotbar) {
         KeyMapping[] src = hotbar ? mc().options.keyHotbarSlots : keys;

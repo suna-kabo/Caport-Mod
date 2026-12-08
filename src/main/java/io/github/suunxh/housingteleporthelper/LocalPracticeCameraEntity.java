@@ -13,6 +13,7 @@ public final class LocalPracticeCameraEntity extends EntityLivingBase {
 
     public void syncPositionFrom(LocalPracticeSimulator s) {
         lastTickPosX = prevPosX = s.prevX(); lastTickPosY = prevPosY = s.prevY(); lastTickPosZ = prevPosZ = s.prevZ();
+        setSize((float) LocalPracticeSimulator.WIDTH, (float) s.height());
         setPosition(s.x(), s.y(), s.z()); onGround = s.onGround(); currentEyeHeight = s.eyeHeight();
     }
 
