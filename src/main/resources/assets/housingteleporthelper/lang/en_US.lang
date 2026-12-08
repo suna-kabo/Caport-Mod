@@ -1,3 +1,7 @@
 key.categories.housingteleporthelper=caport
-key.housingteleporthelper.target=Teleport to Target Block
+key.housingteleporthelper.target=TP Onto Block
+key.housingteleporthelper.target_into=TP Into Block
 key.housingteleporthelper.plate=Teleport to Pressure Plate
+key.housingteleporthelper.config=Open Config Menu
+key.housingteleporthelper.real_practice=Real Practice Mode
+key.housingteleporthelper.local_practice=Local Practice Mode

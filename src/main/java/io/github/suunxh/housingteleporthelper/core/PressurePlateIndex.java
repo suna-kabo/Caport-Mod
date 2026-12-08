@@ -74,10 +74,15 @@ public final class PressurePlateIndex {
     }
     public boolean isReady() { return anchorX != Integer.MIN_VALUE && pending.isEmpty(); }
     public PlateSearch search(WorldView world, DestinationValidator validator, Vec3d origin, double yaw, double radius, double cone) {
+        return search(world, validator, origin, yaw, radius, cone, null, null);
+    }
+
+    public PlateSearch search(WorldView world, DestinationValidator validator, Vec3d origin, double yaw,
+                              double radius, double cone, Vec3d eye, Vec3d look) {
         prepare(world, origin, radius);
-        if (!isReady()) return new PressurePlateSearchService(world, validator, origin, yaw, radius, cone);
+        if (!isReady()) return new PressurePlateSearchService(world, validator, origin, yaw, radius, cone, eye, look);
         List<List<Position>> snapshot = new ArrayList<List<Position>>();
         for (Section section : sections.values()) if (!section.plates.isEmpty()) snapshot.add(section.plates);
-        return new CachedPressurePlateSearch(world, validator, origin, yaw, radius, cone, snapshot);
+        return new CachedPressurePlateSearch(world, validator, origin, yaw, radius, cone, snapshot, eye, look);
     }
 }

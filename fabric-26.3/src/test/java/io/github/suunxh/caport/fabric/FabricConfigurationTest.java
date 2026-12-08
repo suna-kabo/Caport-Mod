@@ -1,54 +1,94 @@
 package io.github.suunxh.caport.fabric;
+
 import org.junit.*;
 import org.junit.rules.TemporaryFolder;
 import java.nio.file.*;
-import io.github.suunxh.housingteleporthelper.core.ExecutionPolicy;
 import static org.junit.Assert.*;
+
 public class FabricConfigurationTest {
-    @Rule public TemporaryFolder temp=new TemporaryFolder();
-    @Test public void persistedModesHostsAndHintSurviveRestart() {
-        Path file=temp.getRoot().toPath().resolve("caport.properties");
-        FabricConfiguration first=new FabricConfiguration(file);
-        assertEquals(4,first.cooldownTicks);
-        assertEquals(ExecutionPolicy.DEFAULT_MODE,first.executionMode);assertFalse(first.directAuthorized);
-        assertFalse(first.enableDirect(false,"mc.hypixel.net",true,false));
-        assertTrue(first.enableDirect(false,"mc.hypixel.net",true,true));
-        first.manualModeHintShown=true;first.commandTemplate="/teleport {x} {y} {z}";first.save();
-        FabricConfiguration loaded=new FabricConfiguration(file);
-        assertEquals(ExecutionPolicy.Mode.DIRECT_COMMAND,loaded.executionMode);assertTrue(loaded.manualModeHintShown);
-        assertEquals(first.commandTemplate,loaded.commandTemplate);
-        assertTrue(ExecutionPolicy.directAllowed(loaded.directAuthorized,false,"mc.hypixel.net",loaded.directAllowedServers,loaded.hypixelRiskAcknowledged));
-        loaded.manual();FabricConfiguration manual=new FabricConfiguration(file);
-        assertEquals(ExecutionPolicy.DEFAULT_MODE,manual.executionMode);assertFalse(manual.hypixelRiskAcknowledged);
+    @Rule public TemporaryFolder temp = new TemporaryFolder();
+
+    @Test public void defaultsAndOnboardingPersistAcrossRestart() {
+        Path file = temp.getRoot().toPath().resolve("caport.properties");
+        FabricConfiguration first = new FabricConfiguration(file);
+        assertEquals(2, first.cooldownTicks);
+        assertEquals(128, first.targetRange, 0);
+        assertFalse(first.onboardingShown);
+        first.onboardingShown = true;
+        first.commandTemplate = "/teleport {x} {y} {z}";
+        first.save();
+        FabricConfiguration loaded = new FabricConfiguration(file);
+        assertTrue(loaded.onboardingShown);
+        assertEquals(first.commandTemplate, loaded.commandTemplate);
     }
+
     @Test public void invalidValuesAreCorrectedAndSaved() throws Exception {
-        Path file=temp.getRoot().toPath().resolve("caport.properties");
-        Files.writeString(file,"pressurePlateRange=1000\ncoordinatePrecision=2.5\ncommandTemplate=/tp {x} {z}\nmode=wrong\n");
-        FabricConfiguration c=new FabricConfiguration(file);
-        assertEquals(64,c.plateRange,0);assertEquals(5,c.precision);assertEquals("/tp {x} {y} {z}",c.commandTemplate);
-        assertEquals(ExecutionPolicy.DEFAULT_MODE,c.executionMode);
-        FabricConfiguration restarted=new FabricConfiguration(file);assertEquals(64,restarted.plateRange,0);
+        Path file = temp.getRoot().toPath().resolve("caport.properties");
+        Files.writeString(file, "pressurePlateRange=1000\ncoordinatePrecision=2.5\ncommandTemplate=/tp {x} {z}\ntargetBlockRange=NaN\n");
+        FabricConfiguration c = new FabricConfiguration(file);
+        assertEquals(64, c.plateRange, 0);
+        assertEquals(128, c.targetRange, 0);
+        assertEquals(5, c.precision);
+        assertEquals("/tp {x} {y} {z}", c.commandTemplate);
+        FabricConfiguration restarted = new FabricConfiguration(file);
+        assertEquals(64, restarted.plateRange, 0);
     }
-    @Test public void legacyOneSecondCooldownMigratesOnlyOnce() throws Exception {
-        Path file=temp.getRoot().toPath().resolve("legacy.properties");
-        Files.writeString(file,"directCommandCooldownTicks=20\nmode=DIRECT_COMMAND\n");
-        FabricConfiguration upgraded=new FabricConfiguration(file);
-        assertEquals(4,upgraded.cooldownTicks);assertEquals(ExecutionPolicy.Mode.DIRECT_COMMAND,upgraded.executionMode);
-        upgraded.cooldownTicks=20;upgraded.save();
-        assertEquals(20,new FabricConfiguration(file).cooldownTicks);
+
+    @Test public void legacyDefaultsMigrateOnlyOnce() throws Exception {
+        Path file = temp.getRoot().toPath().resolve("legacy.properties");
+        Files.writeString(file, "directCommandCooldownTicks=20\ntargetBlockRange=100\nmode=MANUAL_CONFIRMATION\n");
+        FabricConfiguration upgraded = new FabricConfiguration(file);
+        assertEquals(2, upgraded.cooldownTicks);
+        assertEquals(128, upgraded.targetRange, 0);
+        upgraded.cooldownTicks = 20;
+        upgraded.targetRange = 80;
+        upgraded.save();
+        FabricConfiguration reloaded = new FabricConfiguration(file);
+        assertEquals(20, reloaded.cooldownTicks);
+        assertEquals(80, reloaded.targetRange, 0);
     }
+
     @Test public void customCooldownsSurviveUpgradeAndReload() throws Exception {
-        for(int ticks:new int[]{0,7,40}) {
-            Path file=temp.getRoot().toPath().resolve("custom-"+ticks+".properties");
-            Files.writeString(file,"directCommandCooldownTicks="+ticks+"\n");
-            assertEquals(ticks,new FabricConfiguration(file).cooldownTicks);
-            assertEquals(ticks,new FabricConfiguration(file).cooldownTicks);
+        for (int ticks : new int[] {0, 7, 40}) {
+            Path file = temp.getRoot().toPath().resolve("custom-" + ticks + ".properties");
+            Files.writeString(file, "directCommandCooldownTicks=" + ticks + "\n");
+            assertEquals(ticks, new FabricConfiguration(file).cooldownTicks);
+            assertEquals(ticks, new FabricConfiguration(file).cooldownTicks);
         }
     }
+
     @Test public void invalidCooldownUsesTheNewDefaultAndPersists() throws Exception {
-        Path file=temp.getRoot().toPath().resolve("invalid.properties");
-        Files.writeString(file,"directCommandCooldownTicks=-5\n");
-        assertEquals(4,new FabricConfiguration(file).cooldownTicks);
-        assertEquals(4,new FabricConfiguration(file).cooldownTicks);
+        Path file = temp.getRoot().toPath().resolve("invalid.properties");
+        Files.writeString(file, "directCommandCooldownTicks=-5\n");
+        assertEquals(2, new FabricConfiguration(file).cooldownTicks);
+        assertEquals(2, new FabricConfiguration(file).cooldownTicks);
+    }
+
+    @Test public void practiceHudAndSlotSettingsPersistAndValidate() {
+        Path file = temp.getRoot().toPath().resolve("practice.properties");
+        FabricConfiguration config = new FabricConfiguration(file);
+        assertEquals(1, config.emeraldSlot);
+        assertEquals(2, config.redDyeSlot);
+        assertTrue(config.hudEnabled);
+        assertEquals(0x55FFFF, config.localHudColor);
+        assertEquals(0xFFAA00, config.realHudColor);
+
+        config.emeraldSlot = 3;
+        config.redDyeSlot = 3;
+        config.hudX = 0.6;
+        config.hudY = 0.8;
+        config.localHudColor = 0x55FF55;
+        config.realHudColor = 0xFF5555;
+        config.includeYawPitch = true;
+        config.save();
+
+        FabricConfiguration loaded = new FabricConfiguration(file);
+        assertEquals(3, loaded.emeraldSlot);
+        assertEquals(4, loaded.redDyeSlot);
+        assertEquals(0.6, loaded.hudX, 1e-6);
+        assertEquals(0.8, loaded.hudY, 1e-6);
+        assertEquals(0x55FF55, loaded.localHudColor);
+        assertEquals(0xFF5555, loaded.realHudColor);
+        assertTrue(loaded.includeYawPitch);
     }
 }

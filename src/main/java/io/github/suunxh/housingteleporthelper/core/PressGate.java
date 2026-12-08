@@ -1,24 +1,62 @@
 package io.github.suunxh.housingteleporthelper.core;
 
-/** Physical rising edges; still records held keys while a GUI or missing world blocks actions. */
+/** Physical rising edges for N keybinds; still records held keys while a GUI or missing world blocks actions. */
 public final class PressGate {
-    private boolean targetHeld, plateHeld;
-    private int previousTargetCode = Integer.MIN_VALUE, previousPlateCode = Integer.MIN_VALUE;
+    private final boolean[] held;
+    private final int[] previousCodes;
+
     public static final class Presses {
-        public final boolean target, plate, conflict;
-        private Presses(boolean target, boolean plate, boolean conflict) {
-            this.target = target; this.plate = plate; this.conflict = conflict;
+        public final boolean targetOnto, targetInto, plate, conflict;
+        private Presses(boolean targetOnto, boolean targetInto, boolean plate, boolean conflict) {
+            this.targetOnto = targetOnto;
+            this.targetInto = targetInto;
+            this.plate = plate;
+            this.conflict = conflict;
         }
     }
-    public Presses update(int targetCode, int plateCode, boolean targetDown, boolean plateDown, boolean enabled) {
-        boolean targetChanged = previousTargetCode != Integer.MIN_VALUE && targetCode != previousTargetCode;
-        boolean plateChanged = previousPlateCode != Integer.MIN_VALUE && plateCode != previousPlateCode;
-        boolean target = enabled && !targetChanged && targetDown && !targetHeld;
-        boolean plate = enabled && !plateChanged && plateDown && !plateHeld;
-        targetHeld = targetDown; plateHeld = plateDown;
-        previousTargetCode = targetCode; previousPlateCode = plateCode;
-        boolean conflict = targetCode != 0 && targetCode == plateCode && (target || plate);
-        // Do not guess which action the user intended when both binds use one key.
-        return new Presses(!conflict && target, !conflict && plate, conflict);
+
+    public PressGate() {
+        this(3);
+    }
+
+    public PressGate(int actionCount) {
+        this.held = new boolean[actionCount];
+        this.previousCodes = new int[actionCount];
+        for (int i = 0; i < actionCount; i++) previousCodes[i] = Integer.MIN_VALUE;
+    }
+
+    public boolean[] updateMany(int[] codes, boolean[] down, boolean enabled, boolean[] conflictOut) {
+        int n = held.length;
+        boolean[] triggers = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            boolean changed = previousCodes[i] != Integer.MIN_VALUE && codes[i] != previousCodes[i];
+            boolean rising = enabled && !changed && codes[i] != 0 && down[i] && !held[i];
+            triggers[i] = rising;
+            held[i] = codes[i] != 0 && down[i];
+            previousCodes[i] = codes[i];
+        }
+        boolean anyConflict = false;
+        for (int i = 0; i < n; i++) {
+            if (codes[i] == 0) continue;
+            for (int j = i + 1; j < n; j++) {
+                if (codes[i] == codes[j] && (triggers[i] || triggers[j])) {
+                    anyConflict = true;
+                    triggers[i] = false;
+                    triggers[j] = false;
+                }
+            }
+        }
+        if (conflictOut != null && conflictOut.length > 0) conflictOut[0] = anyConflict;
+        return triggers;
+    }
+
+    public Presses update(int ontoCode, int intoCode, int plateCode,
+                          boolean ontoDown, boolean intoDown, boolean plateDown, boolean enabled) {
+        boolean[] conflict = new boolean[1];
+        boolean[] t = updateMany(
+                new int[] { ontoCode, intoCode, plateCode },
+                new boolean[] { ontoDown, intoDown, plateDown },
+                enabled, conflict);
+        return new Presses(t[0], t[1], t[2], conflict[0]);
     }
 }

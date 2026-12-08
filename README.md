@@ -1,14 +1,14 @@
 <h1 align="center">caport</h1>
 
 <p align="center">
-  A small teleport helper for Minecraft Java.<br>
-  <strong>H</strong> targets a block · <strong>Z</strong> finds a pressure plate
+  A client-side teleport &amp; practice helper for Minecraft Java.<br>
+  <strong>H</strong> TP onto block · <strong>J</strong> TP into block · <strong>Z</strong> Pressure plate TP · <strong>I</strong> Local Practice · <strong>O</strong> Real Practice
 </p>
 
 <p align="center">
   <img alt="Minecraft Java 1.8.9 and 26.3" src="https://img.shields.io/badge/Minecraft_Java-1.8.9_%7C_26.3-4C9A70?style=flat-square">
   <img alt="Forge and Fabric" src="https://img.shields.io/badge/Loaders-Forge_%7C_Fabric-6C55A3?style=flat-square">
-  <img alt="Latest version 1.3.0" src="https://img.shields.io/badge/Latest-1.3.0-3977B8?style=flat-square">
+  <img alt="Latest version 2.0.0" src="https://img.shields.io/badge/Latest-2.0.0-3977B8?style=flat-square">
 </p>
 
 **1.2.0 was caport’s first official release.** Choose the download that matches your Minecraft version and mod loader. The two JARs are different.
@@ -20,7 +20,7 @@
 | **1.8.9** | Forge **11.15.1.2318**, Java 8 | [Forge downloads](https://github.com/suna-kabo/Caport-Mod/releases?q=forge-1.8.9) |
 | **26.3** | Fabric Loader **0.19.5+**, Fabric API **0.162.0+26.3**, Java 25 | [Fabric downloads](https://github.com/suna-kabo/Caport-Mod/releases?q=fabric-26.3) |
 
-Use the newest release for your version. The release contains the caport JAR and its checksum.
+Use the newest release for your version. Each release contains the caport JAR and its checksum.
 
 ## Install on Windows
 
@@ -31,41 +31,39 @@ Use the newest release for your version. The release contains the caport JAR and
 
 If you use a launcher with a separate game folder, open that profile’s `mods` folder instead. Keep only one caport JAR in each folder. Install caport on the client; no server installation is needed.
 
-## Use caport
+## Controls & Usage
 
-- **H** prepares a teleport to the block you are looking at.
-- **Z** prepares a teleport to a nearby pressure plate.
-- In the default **Manual** mode, press **Enter** to send the prepared command or **Escape** to cancel it.
-- Change the keys in **Options → Controls → caport**. Minecraft saves keybinds for you.
+All keybinds can be changed in **Options → Controls → caport**:
 
-To teleport without the extra Enter key, enable Direct mode with a command:
+- **H** — **TP Onto Block**: Directly teleports (`/tp`) onto the block you are looking at (up to 128 blocks by default).
+- **J** — **TP Into Block**: Directly teleports (`/tp`) inside the space of the block you are looking at.
+- **Z** — **Pressure Plate TP**: Teleports to the pressure plate you are aiming at (or falls back to the nearest plate in front of you).
+- **I** — **Local Practice Mode**: Simulates a local practice player in the current world without moving your real character or sending movement/teleport packets to the server.
+  - Virtual **Emerald** (default slot 1): Right-click to save your local practice checkpoint.
+  - Virtual **Red Dye** (default slot 2): Right-click to reset back to your local checkpoint (0 server packets).
+  - **H / J / Z** inside Local Practice Mode move only the local simulated player.
+  - Press **I** again to exit and return to your real character.
+- **O** — **Real Practice Mode**: Shows a client-side virtual **Emerald** and **Red Dye** on your hotbar without modifying your real inventory.
+  - Right-click **Emerald** to save your current position.
+  - Right-click **Red Dye** to run `/tp` back to your saved position.
+  - Press **O** again to exit.
+- **Open Config Menu** (unbound by default): Set an optional keybind in Controls, click the **Caport** button in the **Esc Pause Menu**, or run `/caport`.
+
+## Commands
+
+All `/caport` commands run locally on your client and are never sent to the server:
 
 | Command | What it does |
 | --- | --- |
-| `/caport status` | Shows your current mode and cooldown. |
-| `/caport manual` | Turns on Enter-to-confirm mode. |
-| `/caport direct` | Turns on Direct mode in singleplayer. |
-| `/caport direct authorized` | Turns on Direct mode for this private server. |
-| `/caport direct hypixel-risk` | Turns on Direct mode for the current Hypixel server, including Housing. |
-
-Your settings are saved between game sessions. The first time you use Manual mode, caport shows a one-time chat hint about Direct mode. H and Z share a short cooldown in Direct mode. Holding a key does not repeat the teleport.
+| `/caport` | Opens the Caport settings menu (slots, HUD position & colors, TP range, cooldown, `/tp` yaw/pitch). |
+| `/caport help` | Shows all Caport commands and their basic functions in chat. |
 
 ## Good to know
 
-The server must allow `/tp`; it can reject or change a requested destination. Direct mode sends the command immediately. Server rules vary, and no mod can promise a particular server decision. **Use at your own risk.**
-
-Block and pressure-plate searches use information already loaded by your game. The searches do not send extra scan or movement packets. Sending a teleport command does send its requested coordinates to the server.
-
-## Saved settings
-
-Keybinds are saved by Minecraft. Other caport settings are saved in your game’s `config` folder:
-
-- Forge: `housingteleporthelper.cfg`
-- Fabric: `caport.properties`
-
-The existing Forge filename is kept so older installations retain their settings.
+- **Server permissions & risk:** Direct `/tp` commands (`H`, `J`, `Z`, and Real Practice Red Dye) require the server to allow `/tp` (for example, Hypixel Housing with `/tp` permission). Automated `/tp` commands are client-side chat macros, and no mod can guarantee 100% immunity from server rules or anti-cheat checks. **Use at your own risk.**
+- **Local Practice accuracy:** Local Practice simulates vanilla block collisions using chunks already loaded on your client. Server-side custom effects, launch pads, moving entities, lag, or unloaded areas can cause differences between local practice and real jumps.
+- **Saved settings:** Keybinds are saved by Minecraft. Other caport settings are saved in your game’s `config` folder (`housingteleporthelper.cfg` for Forge, `caport.properties` for Fabric).
 
 ## License
 
-Caport's source code is available under the [MIT License](LICENSE). The bundled
-Gradle wrapper files keep their original terms; see [third-party notices](THIRD_PARTY_NOTICES.md).
+Caport's source code is available under the [MIT License](LICENSE). The bundled Gradle wrapper files keep their original terms; see [third-party notices](THIRD_PARTY_NOTICES.md).
