@@ -110,7 +110,7 @@ public final class CaportClient implements ClientModInitializer {
                 graphics.fill(sx, y + 17, sx + 18, y + 18, color);
             }
         });
-        org.slf4j.LoggerFactory.getLogger("caport").info("caport 2.0.0 Fabric 26.3 initialized");
+        org.slf4j.LoggerFactory.getLogger("caport").info("caport 2.0.1 Fabric 26.3 initialized");
     }
 
     private static void drawVirtualHotbarItem(GuiGraphicsExtractor graphics, int x, int y, ItemStack stack, int accentArgb) {
