@@ -431,4 +431,48 @@ public class LocalPracticeSimulatorTest {
         sp.tick(plain, true, false, false, false, false, false, false);
         assertTrue("Sweet berry bush must slow next tick movement", berryStep < (sp.z() - p1) * 0.9);
     }
+
+    @Test public void blockedAgainstWallSuppressesSprintReenableAndResetUnderLowCeilingStartsCrouched() {
+        // Both 1.8.9 and 26.3: while flush against a wall holding W + Sprint, sprint stays false and walking back restores it
+        for (int pass = 0; pass < 2; pass++) {
+            FakeWorld wall = flatFloor(0, 0, -2, 2).solid(0, 64, 1).solid(0, 65, 1);
+            wall.modernFluid = (pass == 1);
+            LocalPracticeSimulator sim = new LocalPracticeSimulator();
+            sim.resetTo(new Checkpoint(0.5, 64.0, 0.7, 0.0F, 0.0F), wall);
+            sim.tick(wall, true, false, false, false, false, false, true);
+            assertFalse("Hit wall stops sprint", sim.sprinting());
+            sim.tick(wall, true, false, false, false, false, false, true);
+            assertFalse("Still pressed against wall must not re-enable sprint on tick 2", sim.sprinting());
+            // Step back away from wall without colliding horizontally -> sprint works again
+            sim.tick(wall, false, true, false, false, false, false, false);
+            sim.tick(wall, true, false, false, false, false, false, true);
+            assertTrue("Stepping clear of wall restores sprint", sim.sprinting());
+        }
+
+        // 26.3 impact tick moving > sqrt(1e-5) straight into a wall counts as minor collision, then next jammed tick stops sprint
+        FakeWorld wall26 = flatFloor(0, 0, -2, 2).solid(0, 64, 1).solid(0, 65, 1);
+        wall26.modernFluid = true;
+        LocalPracticeSimulator s26 = new LocalPracticeSimulator();
+        s26.resetTo(new Checkpoint(0.5, 64.0, 0.65, 0.0F, 0.0F), wall26);
+        s26.tick(wall26, true, false, false, false, false, false, true);
+        assertTrue("26.3 impact tick moving 0.05 keeps sprint", s26.sprinting());
+        s26.tick(wall26, true, false, false, false, false, false, true);
+        assertFalse("26.3 jammed tick stops sprint", s26.sprinting());
+
+        // 26.3 resetTo under a 1.5-block ceiling immediately adopts crouch height 1.5 and eyeHeight 1.27F
+        FakeWorld low15 = flatFloor(0, 0, 0, 0).shape(0, 65, 0, new Box(0, 65.5, 0, 1, 66.5, 1));
+        low15.modernFluid = true;
+        LocalPracticeSimulator s15 = new LocalPracticeSimulator();
+        s15.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), low15);
+        assertEquals(1.5, s15.height(), 1e-6);
+        assertEquals(1.27F, s15.eyeHeight(), 1e-6);
+
+        // 26.3 resetTo under a 1.0-block ceiling immediately adopts swim/crawl height 0.6 and eyeHeight 0.4F
+        FakeWorld low10 = flatFloor(0, 0, 0, 0).solid(0, 65, 0);
+        low10.modernFluid = true;
+        LocalPracticeSimulator s10 = new LocalPracticeSimulator();
+        s10.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), low10);
+        assertEquals(0.6, s10.height(), 1e-6);
+        assertEquals(0.4F, s10.eyeHeight(), 1e-6);
+    }
 }

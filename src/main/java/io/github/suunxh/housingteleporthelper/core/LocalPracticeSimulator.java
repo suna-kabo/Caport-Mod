@@ -34,7 +34,7 @@ public final class LocalPracticeSimulator {
     private double prevX, prevY, prevZ, x, y, z, vx, vy, vz;
     private double stuckX, stuckY, stuckZ, currentHeight = HEIGHT;
     private float prevYaw, prevPitch, yaw, pitch, currentEyeHeight = 1.62F;
-    private boolean onGround, sneaking, sprinting, flying, swimming, prevJump, minorHitH;
+    private boolean onGround, sneaking, sprinting, flying, swimming, prevJump, minorHitH, blockedHorizontally;
     private int jumpTicks, flyToggleTimer;
 
     private static float sin18(float rad) { return SIN[(int) (rad * 10430.378F) & 65535]; }
@@ -50,8 +50,9 @@ public final class LocalPracticeSimulator {
         prevX = x = cp.x; prevY = y = cp.y; prevZ = z = cp.z;
         prevYaw = yaw = cp.yaw; prevPitch = pitch = clampPitch(cp.pitch);
         vx = vy = vz = stuckX = stuckY = stuckZ = 0.0;
-        sneaking = sprinting = flying = swimming = prevJump = minorHitH = false;
+        sneaking = sprinting = flying = swimming = prevJump = minorHitH = blockedHorizontally = false;
         jumpTicks = flyToggleTimer = 0; currentHeight = HEIGHT; currentEyeHeight = 1.62F;
+        if (w != null && w.modernFluidPhysics()) updatePose(w, false);
         onGround = w != null && !gatherColliders(w, playerBoxAt(x, y, z).offset(0, -0.05, 0)).isEmpty();
     }
 
@@ -60,7 +61,7 @@ public final class LocalPracticeSimulator {
         if (feet == null) return;
         prevX = x = feet.x; prevY = y = feet.y; prevZ = z = feet.z;
         vx = vy = vz = stuckX = stuckY = stuckZ = 0.0;
-        swimming = minorHitH = false; jumpTicks = 0; currentHeight = HEIGHT; currentEyeHeight = 1.62F;
+        swimming = minorHitH = blockedHorizontally = false; jumpTicks = 0; currentHeight = HEIGHT; currentEyeHeight = 1.62F;
         onGround = w != null && !gatherColliders(w, playerBoxAt(x, y, z).offset(0, -0.05, 0)).isEmpty();
     }
 
@@ -119,7 +120,7 @@ public final class LocalPracticeSimulator {
         }
 
         boolean movingSlowly = modern && currentHeight <= 1.55 && !swimming;
-        sprinting = (sprint || (sprinting && !wasOnGround)) && fwd > 0.0 && (flying || (!movingSlowly && !sneak) || (modern && swimming));
+        sprinting = !blockedHorizontally && (sprint || (sprinting && !wasOnGround)) && fwd > 0.0 && (flying || (!movingSlowly && !sneak) || (modern && swimming));
 
         double effGravity = (mod.slowFalling && vy <= 0.0) ? Math.min(mod.gravity, 0.01D) : mod.gravity;
 
@@ -128,7 +129,8 @@ public final class LocalPracticeSimulator {
             if (sneak) vy -= 0.15;
             accelerate(strafe, fwd, sprinting ? 0.10 : 0.05, modern);
             boolean hitH = moveWithCollisions(world, vx, vy, vz, false, mod, modern, strafe, fwd, effGravity);
-            if (hitH && (!modern || !minorHitH)) sprinting = false;
+            blockedHorizontally = hitH && (!modern || !minorHitH);
+            if (blockedHorizontally) sprinting = false;
             vx *= 0.91; vz *= 0.91; vy *= 0.6;
             if (onGround && !jump) flying = false;
             return;
@@ -187,7 +189,8 @@ public final class LocalPracticeSimulator {
             boolean wasFalling = vy <= 0.0;
             double preY = y;
             boolean hitH = moveWithCollisions(world, vx, vy, vz, false, mod, modern, strafe, fwd, effGravity);
-            if (hitH && (!modern || !minorHitH)) sprinting = false;
+            blockedHorizontally = hitH && (!modern || !minorHitH);
+            if (blockedHorizontally) sprinting = false;
             if (hitH && world.isClimbable(Vec3d.floor(x), Vec3d.floor(y), Vec3d.floor(z))) vy = 0.2;
             if (inWater) {
                 vx *= drag; vy *= 0.800000011920929D; vz *= drag;
@@ -231,7 +234,8 @@ public final class LocalPracticeSimulator {
                 vx = clipped[0]; vz = clipped[1];
             }
             boolean hitH = moveWithCollisions(world, vx, vy, vz, true, mod, modern, strafe, fwd, effGravity);
-            if (hitH && (!modern || !minorHitH)) sprinting = false;
+            blockedHorizontally = hitH && (!modern || !minorHitH);
+            if (blockedHorizontally) sprinting = false;
 
             if (!modern && checkRegion(world, playerBoxAt(x, y, z).contract(0.001), 5)) {
                 vx *= 0.4; vz *= 0.4;

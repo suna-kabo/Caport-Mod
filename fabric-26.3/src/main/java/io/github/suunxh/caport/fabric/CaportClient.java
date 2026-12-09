@@ -84,7 +84,7 @@ public final class CaportClient implements ClientModInitializer, CaportEngine.Ho
                 g.fill(sx, y - 2, sx + 18, y - 1, c); g.fill(sx, y + 17, sx + 18, y + 18, c);
             }
         });
-        org.slf4j.LoggerFactory.getLogger("caport").info("caport 2.0.4 Fabric 26.3 initialized");
+        org.slf4j.LoggerFactory.getLogger("caport").info("caport 2.0.5 Fabric 26.3 initialized");
     }
 
     private static KeyMapping reg(String id, int key, KeyMapping.Category cat) { return KeyMappingHelper.registerKeyMapping(new KeyMapping(id, InputConstants.Type.KEYBOARD, key, cat)); }
@@ -135,8 +135,16 @@ public final class CaportClient implements ClientModInitializer, CaportEngine.Ho
     @Override public int realHotbarSlot() { return mc().player.getInventory().getSelectedSlot(); }
     @Override public void setRealHotbarSlot(int slot) { mc().player.getInventory().setSelectedSlot(slot); }
     @Override public void onWorldChanged(Object newWorld) { pendingServerTeleportExit = false; }
-    @Override public void onEnterLocal() { savedSlot = realHotbarSlot(); pendingServerTeleportExit = false; }
-    @Override public void onExitLocal() { pendingServerTeleportExit = false; if (mc().player != null) setRealHotbarSlot(savedSlot); KeyMapping.releaseAll(); }
+    private static void clearLocalActionKeys() {
+        Options o = mc().options;
+        for (KeyMapping kb : o.keyHotbarSlots) while (kb.consumeClick()) { }
+        for (KeyMapping kb : new KeyMapping[] { o.keyDrop, o.keySwapOffhand, o.keyAttack, o.keyUse, o.keyPickItem })
+            while (kb.consumeClick()) { }
+        for (KeyMapping kb : new KeyMapping[] { o.keyAttack, o.keyUse, o.keyPickItem }) kb.setDown(false);
+    }
+
+    @Override public void onEnterLocal() { savedSlot = realHotbarSlot(); pendingServerTeleportExit = false; clearLocalActionKeys(); }
+    @Override public void onExitLocal() { pendingServerTeleportExit = false; if (mc().player != null) setRealHotbarSlot(savedSlot); clearLocalActionKeys(); }
     @Override public void syncLocalCamera(boolean positionOnly) { }
     @Override public void openConfigScreen() { mc().gui.setScreen(new CaportConfigScreen(null, config)); }
     @Override public void sendCommand(String cmd) { if (mc().getConnection() != null) mc().getConnection().sendCommand(cmd.substring(1)); }

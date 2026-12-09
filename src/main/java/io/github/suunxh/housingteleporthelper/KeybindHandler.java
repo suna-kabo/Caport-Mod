@@ -80,9 +80,18 @@ public final class KeybindHandler implements CaportEngine.Host {
         }
     }
 
+    private void clearLocalActionKeys() {
+        net.minecraft.client.settings.GameSettings g = mc.gameSettings;
+        for (KeyBinding kb : g.keyBindsHotbar) while (kb.isPressed()) { }
+        for (KeyBinding kb : new KeyBinding[] { g.keyBindAttack, g.keyBindUseItem, g.keyBindPickBlock, g.keyBindDrop })
+            while (kb.isPressed()) { }
+        for (KeyBinding kb : new KeyBinding[] { g.keyBindAttack, g.keyBindUseItem, g.keyBindPickBlock })
+            if (kb.getKeyCode() != 0) KeyBinding.setKeyBindState(kb.getKeyCode(), false);
+    }
+
     @SubscribeEvent public void onClientTick(TickEvent.ClientTickEvent e) {
         if (e.phase == TickEvent.Phase.START) {
-            if (engine.session.isLocal() && mc.thePlayer != null) { for (KeyBinding kb : mc.gameSettings.keyBindsHotbar) while (kb.isPressed()) { } engine.startTick(this); }
+            if (engine.session.isLocal() && mc.thePlayer != null) { clearLocalActionKeys(); engine.startTick(this); }
             return;
         }
         if (e.phase != TickEvent.Phase.END) return;
@@ -150,6 +159,7 @@ public final class KeybindHandler implements CaportEngine.Host {
         mc.thePlayer.movementInput = new MovementInput() { @Override public void updatePlayerMoveState() { moveStrafe = moveForward = 0.0F; jump = sneak = false; } };
         cameraEntity = new LocalPracticeCameraEntity(mc.theWorld); cameraEntity.syncAllFrom(engine.localSim);
         mc.setRenderViewEntity(cameraEntity);
+        clearLocalActionKeys();
     }
     @Override public void onExitLocal() {
         if (cameraEntity == null && savedMovementInput == null) return;
@@ -159,7 +169,7 @@ public final class KeybindHandler implements CaportEngine.Host {
             if (mc.getRenderViewEntity() == cameraEntity) mc.setRenderViewEntity(mc.thePlayer);
         }
         savedMovementInput = null; cameraEntity = null; lastRealPos = null; renderLockActive = false;
-        KeyBinding.unPressAllKeys();
+        clearLocalActionKeys();
     }
     @Override public void syncLocalCamera(boolean positionOnly) {
         if (cameraEntity != null) { if (positionOnly) cameraEntity.syncPositionFrom(engine.localSim); else cameraEntity.syncAllFrom(engine.localSim); }

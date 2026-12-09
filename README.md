@@ -8,7 +8,7 @@
 <p align="center">
   <img alt="Minecraft Java 1.8.9 and 26.3" src="https://img.shields.io/badge/Minecraft_Java-1.8.9_%7C_26.3-4C9A70?style=flat-square">
   <img alt="Forge and Fabric" src="https://img.shields.io/badge/Loaders-Forge_%7C_Fabric-6C55A3?style=flat-square">
-  <img alt="Latest version 2.0.4" src="https://img.shields.io/badge/Latest-2.0.4-3977B8?style=flat-square">
+  <img alt="Latest version 2.0.5" src="https://img.shields.io/badge/Latest-2.0.5-3977B8?style=flat-square">
 </p>
 
 **1.2.0 was caport’s first official release.** Choose the download that matches your Minecraft version and mod loader. The two JARs are different.

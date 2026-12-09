@@ -16,7 +16,13 @@ public abstract class PracticeInputMixin {
         for (KeyMapping kb : options.keyHotbarSlots) while (kb.consumeClick()) { }
         while (options.keyDrop.consumeClick()) { }
         while (options.keySwapOffhand.consumeClick()) { }
+        while (options.keyAttack.consumeClick()) { }
+        while (options.keyUse.consumeClick()) { }
+        while (options.keyPickItem.consumeClick()) { }
     }
+
+    @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
+    private void caport$continueAttack(boolean leftClick, CallbackInfo ci) { if (CaportClient.instance != null && CaportClient.instance.isLocalPracticeActive()) ci.cancel(); }
 
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void caport$useItem(CallbackInfo ci) { if (CaportClient.instance != null && CaportClient.instance.onRightClickUseItem()) ci.cancel(); }
