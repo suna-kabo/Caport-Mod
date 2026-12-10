@@ -13,7 +13,7 @@ public abstract class PracticeMouseMixin {
 
     @Inject(method = "turnPlayer", at = @At("HEAD"), cancellable = true)
     private void caport$turnLocal(double movementTime, CallbackInfo ci) {
-        if (CaportClient.instance == null || !CaportClient.instance.isLocalPracticeActive()) return;
+        if (CaportClient.instance == null || !CaportClient.instance.isCameraDetached()) return;
         double sens = minecraft.options.sensitivity().get() * 0.6 + 0.2, mul = sens * sens * sens * 8.0 * 0.15;
         double dx = accumulatedDX * mul, dy = accumulatedDY * mul * (minecraft.options.invertMouseY().get() ? -1.0 : 1.0);
         accumulatedDX = accumulatedDY = 0.0;

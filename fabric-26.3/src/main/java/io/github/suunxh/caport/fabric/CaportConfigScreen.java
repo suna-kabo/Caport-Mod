@@ -23,7 +23,7 @@ public final class CaportConfigScreen extends Screen {
 
     private String label(int id) {
         return PracticeHudConfig.settingLabel(id, config.emeraldSlot, config.redDyeSlot, config.hudEnabled,
-                config.targetRange, config.localHudColor, config.realHudColor, config.cooldownTicks, config.localFlightEnabled);
+                config.targetRange, config.localHudColor, config.realHudColor, config.cooldownTicks, config.localFlightEnabled, config.freecamSpeed);
     }
 
     private void toggle(int id, Button b) {
@@ -35,7 +35,8 @@ public final class CaportConfigScreen extends Screen {
             case 4 -> config.localHudColor = PracticeHudConfig.cycleColor(config.localHudColor);
             case 5 -> config.realHudColor = PracticeHudConfig.cycleColor(config.realHudColor);
             case 6 -> config.cooldownTicks = PracticeHudConfig.cycleCooldown(config.cooldownTicks);
-            default -> config.localFlightEnabled = !config.localFlightEnabled;
+            case 7 -> config.localFlightEnabled = !config.localFlightEnabled;
+            default -> config.freecamSpeed = PracticeHudConfig.cycleFreecamSpeed(config.freecamSpeed);
         }
         b.setMessage(Component.literal(label(id)));
     }
@@ -46,19 +47,20 @@ public final class CaportConfigScreen extends Screen {
             final int id = i;
             addRenderableWidget(Button.builder(Component.literal(label(i)), b -> toggle(id, b)).bounds((i & 1) == 0 ? left : right, top + (i >> 1) * 26, 150, 20).build());
         }
-        addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(width / 2 - 100, top + 114, 200, 20).build());
+        addRenderableWidget(Button.builder(Component.literal(label(8)), b -> toggle(8, b)).bounds(left, top + 104, 310, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(width / 2 - 100, top + 130, 200, 20).build());
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float pt) {
         super.extractRenderState(g, mx, my, pt);
         g.centeredText(font, "Caport Settings", width / 2, height / 6 - 4, 0xFFFFFFFF);
         g.centeredText(font, "Drag the HUD preview box to reposition it. Keybinds are in Options -> Controls.", width / 2, height / 6 + 10, 0xFFAAAAAA);
-        if (config.hudEnabled) drawPracticeHud(g, font, PracticeMode.LOCAL, config.localHudColor, config.hudX, config.hudY, width, height, true);
+        if (config.hudEnabled) drawPracticeHud(g, font, PracticeMode.LOCAL.label(), config.localHudColor, config.hudX, config.hudY, width, height, true);
     }
 
     @Override public boolean mouseClicked(MouseButtonEvent e, boolean dbl) {
         if (e.button() == 0 && config.hudEnabled) {
-            int bw = hudWidth(font, PracticeMode.LOCAL), hx = PracticeHudConfig.pixelCoord(config.hudX, width, bw), hy = PracticeHudConfig.pixelCoord(config.hudY, height, HUD_HEIGHT);
+            int bw = hudWidth(font, PracticeMode.LOCAL.label()), hx = PracticeHudConfig.pixelCoord(config.hudX, width, bw), hy = PracticeHudConfig.pixelCoord(config.hudY, height, HUD_HEIGHT);
             if (e.x() >= hx && e.x() <= hx + bw && e.y() >= hy && e.y() <= hy + HUD_HEIGHT) {
                 draggingHud = true; dragOffsetX = (int) e.x() - hx; dragOffsetY = (int) e.y() - hy; return true;
             }
@@ -68,7 +70,7 @@ public final class CaportConfigScreen extends Screen {
 
     @Override public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
         if (draggingHud) {
-            config.hudX = PracticeHudConfig.toNormalized((int) e.x() - dragOffsetX, width, hudWidth(font, PracticeMode.LOCAL));
+            config.hudX = PracticeHudConfig.toNormalized((int) e.x() - dragOffsetX, width, hudWidth(font, PracticeMode.LOCAL.label()));
             config.hudY = PracticeHudConfig.toNormalized((int) e.y() - dragOffsetY, height, HUD_HEIGHT);
             return true;
         }
@@ -77,10 +79,10 @@ public final class CaportConfigScreen extends Screen {
 
     @Override public boolean mouseReleased(MouseButtonEvent e) { if (draggingHud) { draggingHud = false; config.save(); return true; } return super.mouseReleased(e); }
     @Override public void onClose() { config.save(); if (minecraft != null) minecraft.gui.setScreen(parent); }
-    public static int hudWidth(Font font, PracticeMode mode) { return Math.max(88, font.width(mode.label()) + 14); }
+    public static int hudWidth(Font font, String label) { return Math.max(88, font.width(label) + 14); }
 
-    public static void drawPracticeHud(GuiGraphicsExtractor g, Font font, PracticeMode mode, int rgb, double nx, double ny, int sw, int sh, boolean preview) {
-        int bw = hudWidth(font, mode), x = PracticeHudConfig.pixelCoord(nx, sw, bw), y = PracticeHudConfig.pixelCoord(ny, sh, HUD_HEIGHT), argb = 0xFF000000 | (rgb & 0xFFFFFF);
-        g.fill(x, y, x + bw, y + HUD_HEIGHT, preview ? 0xCC181820 : 0xAA101016); g.fill(x, y, x + 3, y + HUD_HEIGHT, argb); g.text(font, mode.label(), x + 7, y + 4, argb, true);
+    public static void drawPracticeHud(GuiGraphicsExtractor g, Font font, String label, int rgb, double nx, double ny, int sw, int sh, boolean preview) {
+        int bw = hudWidth(font, label), x = PracticeHudConfig.pixelCoord(nx, sw, bw), y = PracticeHudConfig.pixelCoord(ny, sh, HUD_HEIGHT), argb = 0xFF000000 | (rgb & 0xFFFFFF);
+        g.fill(x, y, x + bw, y + HUD_HEIGHT, preview ? 0xCC181820 : 0xAA101016); g.fill(x, y, x + 3, y + HUD_HEIGHT, argb); g.text(font, label, x + 7, y + 4, argb, true);
     }
 }

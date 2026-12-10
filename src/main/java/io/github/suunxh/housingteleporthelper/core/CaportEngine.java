@@ -9,6 +9,7 @@ public final class CaportEngine {
         int precision(); int cooldownTicks(); boolean integerOnly();
         String commandTemplate(); int emeraldSlot(); int redDyeSlot(); boolean corrected();
         boolean localFlightEnabled(); void setLocalFlightEnabled(boolean enabled);
+        default double freecamSpeed() { return PracticeHudConfig.DEFAULT_FREECAM_SPEED; }
     }
 
     public interface Host {
@@ -31,7 +32,7 @@ public final class CaportEngine {
         void playSound(Sound sound);
     }
 
-    public final PressGate gate = new PressGate(7), hotbarGate = new PressGate(9);
+    public final PressGate gate = new PressGate(8), hotbarGate = new PressGate(9);
     public final BlockTargetService targetService = new BlockTargetService();
     public final WorldJoinNotice joinNotice = new WorldJoinNotice();
     public final PracticeSession session = new PracticeSession();
@@ -48,11 +49,13 @@ public final class CaportEngine {
     private String searchActionLabel;
     private float searchWidth, searchHeight;
     private long ticks, searchStarted;
-    private boolean launchIntroShown, configWarningShown, pendingOpenConfig;
+    private boolean launchIntroShown, configWarningShown, pendingOpenConfig, freecam;
     private int localSelectedSlot, savedRealHotbarSlot;
 
     public void requestOpenConfig() { pendingOpenConfig = true; }
     public int localSelectedSlot() { return localSelectedSlot; }
+    public boolean isFreecamActive() { return freecam; }
+    public boolean isCameraDetached() { return session.isLocal() || freecam; }
     public void cancelSearch() {
         search = null; searchWorld = searchPlayer = null;
         searchView = null; searchValidator = null; searchOrigin = null; searchActionLabel = null;
@@ -94,9 +97,9 @@ public final class CaportEngine {
             }
             return true;
         }
-        if (session.mode() != PracticeMode.REAL) return false;
+        if (session.mode() != PracticeMode.REAL) return freecam;
         PracticeSession.VirtualAction act = session.actionForHotbarSlot(host.realHotbarSlot(), cfg.emeraldSlot(), cfg.redDyeSlot());
-        if (act == PracticeSession.VirtualAction.NONE) return false;
+        if (act == PracticeSession.VirtualAction.NONE) return freecam;
         if (act == PracticeSession.VirtualAction.SAVE_CHECKPOINT) {
             session.saveActiveCheckpoint(host.realPose());
             host.message(PracticeMode.REAL, "Checkpoint saved.", true); host.playSound(Sound.SAVE);
@@ -124,20 +127,24 @@ public final class CaportEngine {
         }
         Object world = host.worldKey(), player = host.playerKey();
         if (world != previousWorld) {
-            exitLocal(host, null, false); cancelSearch(); delivery.reset(); plateIndex.clear(); session.resetSession();
+            exitLocal(host, null, false); exitFreecam(host, null, false); cancelSearch(); delivery.reset(); plateIndex.clear(); session.resetSession();
             host.onWorldChanged(world); previousWorld = world;
         }
         if (session.isLocal()) {
             if (player == null || world == null) { exitLocal(host, null, false); session.resetSession(); }
             else if (host.isDead()) exitLocal(host, "exited (player died).", true);
             else if (host.checkAndClearServerTeleport()) exitLocal(host, "exited (server teleport).", true);
+        } else if (freecam) {
+            if (player == null || world == null) exitFreecam(host, null, false);
+            else if (host.isDead()) exitFreecam(host, "Freecam exited (player died).", true);
+            else if (host.checkAndClearServerTeleport()) exitFreecam(host, "Freecam exited (server teleport).", true);
         }
         if (pendingOpenConfig && player != null && !host.hasScreen()) { pendingOpenConfig = false; host.openConfigScreen(); return; }
         ConfigView cfg = host.config();
         boolean enabled = player != null && world != null && !host.hasScreen() && host.isInGameFocus();
         if (player != null && world != null && search == null) {
             WorldView warm = host.createWorldView();
-            plateIndex.prepare(warm, session.isLocal() ? localSim.position() : host.realPos(), cfg.plateRange());
+            plateIndex.prepare(warm, isCameraDetached() ? localSim.position() : host.realPos(), cfg.plateRange());
             plateIndex.advance(warm, 8192, 2_000_000L);
         }
         if (session.isLocal() && player != null) {
@@ -161,21 +168,37 @@ public final class CaportEngine {
                     : "disabled.");
             host.playSound(next == PracticeMode.REAL ? Sound.MODE_ON : Sound.MODE_OFF);
         }
-        if (tr[5]) { cancelSearch(); if (session.isLocal()) exitLocal(host, "disabled.", true); else enterLocal(host); }
+        if (tr[5]) {
+            cancelSearch();
+            if (session.isLocal()) exitLocal(host, "disabled.", true);
+            else { if (freecam) exitFreecam(host, null, false); enterLocal(host); }
+        }
         if (tr[6]) toggleLocalFlight(host);
+        if (tr[7]) {
+            cancelSearch();
+            if (session.isLocal()) host.message(PracticeMode.NONE, "Freecam is unavailable in Local Practice Mode.", false);
+            else if (freecam) exitFreecam(host, "Freecam disabled.", true);
+            else enterFreecam(host);
+        }
         if (session.isLocal() && player != null && world != null) {
             int m = enabled ? host.moveMask() : 0;
             localSim.tick(host.createWorldView(), (m & 1) != 0, (m & 2) != 0, (m & 4) != 0, (m & 8) != 0,
                     (m & 16) != 0, (m & 32) != 0, (m & 64) != 0, cfg.localFlightEnabled(), host.playerPhysicsModifiers());
             host.syncLocalCamera(true);
+        } else if (freecam && player != null && world != null) {
+            int m = enabled ? host.moveMask() : 0;
+            localSim.tickFreecam((m & 1) != 0, (m & 2) != 0, (m & 4) != 0, (m & 8) != 0,
+                    (m & 16) != 0, (m & 32) != 0, (m & 64) != 0, cfg.freecamSpeed());
+            host.syncLocalCamera(true);
         }
         if (tr[0] || tr[1] || tr[2]) {
             cancelSearch();
             WorldView view = host.createWorldView();
+            boolean detached = isCameraDetached();
             DestinationValidator val = new DestinationValidator(host.playerWidth(), session.isLocal() ? (float) localSim.height() : host.playerHeight());
-            Vec3d eye = session.isLocal() ? localSim.eyePosition(1.0F) : host.realEye(), look = session.isLocal() ? localSim.lookVector() : host.realLook();
-            Vec3d origin = session.isLocal() ? localSim.position() : host.realPos();
-            float yaw = session.isLocal() ? localSim.yaw() : host.realYaw();
+            Vec3d eye = detached ? localSim.eyePosition(1.0F) : host.realEye(), look = detached ? localSim.lookVector() : host.realLook();
+            Vec3d origin = detached ? localSim.position() : host.realPos();
+            float yaw = detached ? localSim.yaw() : host.realYaw();
             if (tr[0] || tr[1]) {
                 BlockTargetService.Result res = targetService.target(view, eye, look, cfg.targetRange(), val,
                         tr[1] ? BlockTargetService.TargetMode.INTO : BlockTargetService.TargetMode.ONTO);
@@ -190,9 +213,9 @@ public final class CaportEngine {
             }
         }
         if (search == null) return;
-        Vec3d cur = session.isLocal() ? localSim.position() : host.realPos();
+        Vec3d cur = isCameraDetached() ? localSim.position() : host.realPos();
         if (!enabled || world != searchWorld || player != searchPlayer || ticks - searchStarted > 200
-                || (!session.isLocal() && searchOrigin.distanceSquared(cur) > 0.25)
+                || (!isCameraDetached() && searchOrigin.distanceSquared(cur) > 0.25)
                 || Math.abs(host.playerWidth() - searchWidth) > 0.01 || Math.abs(host.playerHeight() - searchHeight) > 0.01) {
             cancelSearch(); if (enabled) host.message(PracticeMode.NONE, "Pressure plate search cancelled. Stand still and press again.", false);
             return;
@@ -235,6 +258,22 @@ public final class CaportEngine {
         if (!session.isLocal()) return;
         session.exit(); host.onExitLocal();
         if (reasonTail != null) host.messageModeToggle(PracticeMode.LOCAL, reasonTail);
+        if (withSound && host.playerKey() != null) host.playSound(Sound.MODE_OFF);
+    }
+
+    private void enterFreecam(Host host) {
+        freecam = true;
+        localSim.resetTo(host.realPose());
+        host.onEnterLocal();
+        host.message(PracticeMode.NONE, "Freecam enabled.", true);
+        host.playSound(Sound.MODE_ON);
+    }
+
+    public void exitFreecam(Host host, String message, boolean withSound) {
+        if (!freecam) return;
+        freecam = false;
+        host.onExitLocal();
+        if (message != null) host.message(PracticeMode.NONE, message, false);
         if (withSound && host.playerKey() != null) host.playSound(Sound.MODE_OFF);
     }
 }

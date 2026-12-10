@@ -5,7 +5,7 @@ import java.io.*;
 import java.nio.file.*;
 
 public final class FabricConfiguration implements CaportEngine.ConfigView {
-    public double targetRange, plateRange, coneHalfAngle, hudX, hudY;
+    public double targetRange, plateRange, coneHalfAngle, hudX, hudY, freecamSpeed = PracticeHudConfig.DEFAULT_FREECAM_SPEED;
     public int precision, cooldownTicks, emeraldSlot, redDyeSlot, localHudColor, realHudColor;
     public String commandTemplate;
     public boolean integerOnly, feedback, hudEnabled, localFlightEnabled = true;
@@ -24,6 +24,7 @@ public final class FabricConfiguration implements CaportEngine.ConfigView {
     @Override public boolean corrected() { return false; }
     @Override public boolean localFlightEnabled() { return localFlightEnabled; }
     @Override public void setLocalFlightEnabled(boolean enabled) { localFlightEnabled = enabled; save(); }
+    @Override public double freecamSpeed() { return freecamSpeed; }
 
     public FabricConfiguration(Path file) {
         this.file = file;
@@ -54,6 +55,7 @@ public final class FabricConfiguration implements CaportEngine.ConfigView {
         redDyeSlot = PracticeHudConfig.resolveDistinctSlot((int) num("redDyeSlot", PracticeHudConfig.DEFAULT_RED_DYE_SLOT, 1, 9, true), emeraldSlot);
         hudEnabled = flag("hudEnabled", true);
         localFlightEnabled = flag("localFlightEnabled", true);
+        freecamSpeed = num("freecamSpeed", PracticeHudConfig.DEFAULT_FREECAM_SPEED, 0.25, 5.0, false);
         hudX = num("hudX", PracticeHudConfig.DEFAULT_HUD_X, 0.0, 1.0, false);
         hudY = num("hudY", PracticeHudConfig.DEFAULT_HUD_Y, 0.0, 1.0, false);
         localHudColor = PracticeHudConfig.sanitizeColor((int) num("localHudColor", PracticeHudConfig.DEFAULT_LOCAL_COLOR, 0, 0xFFFFFF, true), PracticeHudConfig.DEFAULT_LOCAL_COLOR);
@@ -80,6 +82,7 @@ public final class FabricConfiguration implements CaportEngine.ConfigView {
         redDyeSlot = PracticeHudConfig.resolveDistinctSlot(redDyeSlot, emeraldSlot);
         hudX = PracticeHudConfig.clampNormalized(hudX, PracticeHudConfig.DEFAULT_HUD_X);
         hudY = PracticeHudConfig.clampNormalized(hudY, PracticeHudConfig.DEFAULT_HUD_Y);
+        freecamSpeed = PracticeHudConfig.clampFreecamSpeed(freecamSpeed, PracticeHudConfig.DEFAULT_FREECAM_SPEED);
         localHudColor = PracticeHudConfig.sanitizeColor(localHudColor, PracticeHudConfig.DEFAULT_LOCAL_COLOR);
         realHudColor = PracticeHudConfig.sanitizeColor(realHudColor, PracticeHudConfig.DEFAULT_REAL_COLOR);
         String[][] kv = {
@@ -88,7 +91,8 @@ public final class FabricConfiguration implements CaportEngine.ConfigView {
             {"directCommandCooldownTicks", Integer.toString(cooldownTicks)}, {"integerCoordinates", Boolean.toString(integerOnly)},
             {"feedbackMessages", Boolean.toString(feedback)}, {"commandTemplate", commandTemplate},
             {"emeraldSlot", Integer.toString(emeraldSlot)}, {"redDyeSlot", Integer.toString(redDyeSlot)},
-            {"hudEnabled", Boolean.toString(hudEnabled)}, {"localFlightEnabled", Boolean.toString(localFlightEnabled)}, {"hudX", Double.toString(hudX)}, {"hudY", Double.toString(hudY)},
+            {"hudEnabled", Boolean.toString(hudEnabled)}, {"localFlightEnabled", Boolean.toString(localFlightEnabled)},
+            {"freecamSpeed", Double.toString(freecamSpeed)}, {"hudX", Double.toString(hudX)}, {"hudY", Double.toString(hudY)},
             {"localHudColor", Integer.toString(localHudColor)}, {"realHudColor", Integer.toString(realHudColor)}
         };
         for (String[] pair : kv) properties.setProperty(pair[0], pair[1]);

@@ -17,7 +17,7 @@ public abstract class PracticeCameraMixin {
 
     @Inject(method = "update", at = @At("TAIL"))
     private void caport$overrideCamera(DeltaTracker dt, CallbackInfo ci) {
-        if (CaportClient.instance == null || !CaportClient.instance.isLocalPracticeActive()) return;
+        if (CaportClient.instance == null || !CaportClient.instance.isCameraDetached()) return;
         float pt = dt.getGameTimeDeltaPartialTick(true);
         Vec3d eye = CaportClient.instance.localEyePosition(pt);
         float yaw = CaportClient.instance.localYaw(pt), pitch = CaportClient.instance.localPitch(pt);

@@ -33,7 +33,7 @@ public final class LocalPracticeSimulator {
 
     private double prevX, prevY, prevZ, x, y, z, vx, vy, vz;
     private double stuckX, stuckY, stuckZ, currentHeight = HEIGHT;
-    private float prevYaw, prevPitch, yaw, pitch, currentEyeHeight = 1.62F;
+    private float prevYaw, prevPitch, yaw, pitch, currentEyeHeight = 1.62F, legacyAirSpeed = 0.02F;
     private boolean onGround, sneaking, sprinting, flying, swimming, prevJump, minorHitH, blockedHorizontally;
     private int jumpTicks, flyToggleTimer;
 
@@ -51,7 +51,7 @@ public final class LocalPracticeSimulator {
         prevYaw = yaw = cp.yaw; prevPitch = pitch = clampPitch(cp.pitch);
         vx = vy = vz = stuckX = stuckY = stuckZ = 0.0;
         sneaking = sprinting = flying = swimming = prevJump = minorHitH = blockedHorizontally = false;
-        jumpTicks = flyToggleTimer = 0; currentHeight = HEIGHT; currentEyeHeight = 1.62F;
+        jumpTicks = flyToggleTimer = 0; currentHeight = HEIGHT; currentEyeHeight = 1.62F; legacyAirSpeed = 0.02F;
         if (w != null && w.modernFluidPhysics()) updatePose(w, false);
         onGround = w != null && !gatherColliders(w, playerBoxAt(x, y, z).offset(0, -0.05, 0)).isEmpty();
     }
@@ -61,7 +61,7 @@ public final class LocalPracticeSimulator {
         if (feet == null) return;
         prevX = x = feet.x; prevY = y = feet.y; prevZ = z = feet.z;
         vx = vy = vz = stuckX = stuckY = stuckZ = 0.0;
-        swimming = minorHitH = blockedHorizontally = false; jumpTicks = 0; currentHeight = HEIGHT; currentEyeHeight = 1.62F;
+        swimming = minorHitH = blockedHorizontally = false; jumpTicks = 0; currentHeight = HEIGHT; currentEyeHeight = 1.62F; legacyAirSpeed = 0.02F;
         onGround = w != null && !gatherColliders(w, playerBoxAt(x, y, z).offset(0, -0.05, 0)).isEmpty();
     }
 
@@ -133,6 +133,7 @@ public final class LocalPracticeSimulator {
             if (blockedHorizontally) sprinting = false;
             vx *= 0.91; vz *= 0.91; vy *= 0.6;
             if (onGround && !jump) flying = false;
+            if (!modern) legacyAirSpeed = sprinting ? 0.026F : 0.02F;
             return;
         }
 
@@ -208,7 +209,8 @@ public final class LocalPracticeSimulator {
                 triggerJump(mod, jumpFactor, modern);
                 jumpTicks = 10;
             }
-            float rawSlip = wasOnGround ? world.blockSlipperiness(bx, byUnder, bz) : 1.0F;
+            int bySlip = modern ? byUnder : (byFeet - 1);
+            float rawSlip = wasOnGround ? world.blockSlipperiness(bx, bySlip, bz) : 1.0F;
             double slip = wasOnGround ? rawSlip * 0.91F : 0.91F;
             double groundMove = sprinting ? mod.baseWalkSpeed * 1.3 : mod.baseWalkSpeed;
             double accel;
@@ -216,7 +218,7 @@ public final class LocalPracticeSimulator {
                 if (modern) accel = rawSlip > 0.6F ? groundMove * (0.21600002F / (rawSlip * rawSlip * rawSlip)) : groundMove;
                 else accel = groundMove * (0.16277136F / (slip * slip * slip));
             } else {
-                accel = sprinting ? (modern ? 0.025999999F : 0.026F) : 0.02F;
+                accel = modern ? (sprinting ? 0.025999999F : 0.02F) : legacyAirSpeed;
             }
             accelerate(strafe, fwd, accel, modern);
 
@@ -236,6 +238,7 @@ public final class LocalPracticeSimulator {
             boolean hitH = moveWithCollisions(world, vx, vy, vz, true, mod, modern, strafe, fwd, effGravity);
             blockedHorizontally = hitH && (!modern || !minorHitH);
             if (blockedHorizontally) sprinting = false;
+            if (modern) speedFactor = blockSpeedFactor(world, Vec3d.floor(x), Vec3d.floor(y), Vec3d.floor(z), Vec3d.floor(y - 0.500001), true);
 
             if (!modern && checkRegion(world, playerBoxAt(x, y, z).contract(0.001), 5)) {
                 vx *= 0.4; vz *= 0.4;
@@ -263,6 +266,30 @@ public final class LocalPracticeSimulator {
             }
             vx *= slip * speedFactor; vz *= slip * speedFactor;
         }
+        if (!modern) legacyAirSpeed = sprinting ? 0.026F : 0.02F;
+    }
+
+    /** Detaches camera physics into NoClip free flight (0 world collisions, 0 packets). */
+    public void tickFreecam(boolean forward, boolean back, boolean left, boolean right,
+                            boolean jump, boolean sneak, boolean sprint, double speedMultiplier) {
+        prevX = x; prevY = y; prevZ = z; prevYaw = yaw; prevPitch = pitch;
+        double mult = clamp(speedMultiplier, 0.25, 5.0);
+        double fwd = (forward ? 1.0 : 0.0) - (back ? 1.0 : 0.0), strafe = (left ? 1.0 : 0.0) - (right ? 1.0 : 0.0);
+        double hLen = Math.hypot(strafe, fwd);
+        if (hLen > 1.0) { strafe /= hLen; fwd /= hLen; }
+        double hAccel = 0.22 * mult * (sprint ? 2.0 : 1.0), vAccel = 0.20 * mult * (sprint ? 1.5 : 1.0);
+        float rad = (float) (yaw * Math.PI / 180.0);
+        double sn = Math.sin(rad), cs = Math.cos(rad);
+        vx += (strafe * cs - fwd * sn) * hAccel;
+        vz += (fwd * cs + strafe * sn) * hAccel;
+        vy += ((jump ? 1.0 : 0.0) - (sneak ? 1.0 : 0.0)) * vAccel;
+        vx *= 0.6; vy *= 0.6; vz *= 0.6;
+        if (Math.abs(vx) < 1.0E-4) vx = 0.0;
+        if (Math.abs(vy) < 1.0E-4) vy = 0.0;
+        if (Math.abs(vz) < 1.0E-4) vz = 0.0;
+        x += vx; y += vy; z += vz;
+        onGround = false; sneaking = false; sprinting = sprint; flying = true; swimming = false;
+        currentHeight = HEIGHT; currentEyeHeight = 1.62F;
     }
 
     private void triggerJump(Modifiers mod, float jumpFactor, boolean modern) {
@@ -317,13 +344,26 @@ public final class LocalPracticeSimulator {
     }
 
     private void accelerate(double strafe, double fwd, double accel, boolean modern) {
+        if (!modern) {
+            float fs = (float) strafe, ff = (float) fwd, fa = (float) accel;
+            float dSq = fs * fs + ff * ff;
+            if (dSq < 1.0E-4F) return;
+            float norm = (float) Math.sqrt(dSq);
+            if (norm < 1.0F) norm = 1.0F;
+            float scale = fa / norm, s = fs * scale, f = ff * scale;
+            float rad = yaw * (float) Math.PI / 180.0F;
+            float sn = sin18(rad), cs = cos18(rad);
+            vx += (double) (s * cs - f * sn);
+            vz += (double) (f * cs + s * sn);
+            return;
+        }
         double dSq = strafe * strafe + fwd * fwd;
         if (dSq < 1e-4) return;
         double norm = Math.sqrt(dSq);
         if (norm < 1.0) norm = 1.0;
         double scale = accel / norm, s = strafe * scale, f = fwd * scale;
         float rad = (float) (yaw * Math.PI / 180.0);
-        double sn = sin(rad, modern), cs = cos(rad, modern);
+        double sn = sin26(rad), cs = cos26(rad);
         vx += s * cs - f * sn;
         vz += f * cs + s * sn;
     }

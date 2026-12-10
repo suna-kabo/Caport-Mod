@@ -47,7 +47,8 @@ public final class CaportClient implements ClientModInitializer, CaportEngine.Ho
             reg("key.caport.target", InputConstants.KEY_H, cat), reg("key.caport.target_into", InputConstants.KEY_J, cat),
             reg("key.caport.plate", InputConstants.KEY_Z, cat), reg("key.caport.config", InputConstants.UNKNOWN.getValue(), cat),
             reg("key.caport.real_practice", InputConstants.KEY_O, cat), reg("key.caport.local_practice", InputConstants.KEY_I, cat),
-            reg("key.caport.local_flight", InputConstants.UNKNOWN.getValue(), cat)
+            reg("key.caport.local_flight", InputConstants.UNKNOWN.getValue(), cat),
+            reg("key.caport.freecam", InputConstants.KEY_K, cat)
         };
         ClientTickEvents.START_CLIENT_TICK.register(mc -> engine.startTick(this));
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
@@ -68,9 +69,10 @@ public final class CaportClient implements ClientModInitializer, CaportEngine.Ho
                         .bounds(screen instanceof PauseScreen ? w / 2 + 104 : w - 78, screen instanceof PauseScreen ? h / 4 + 8 : 8, 70, 20).build());
         });
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("caport", "practice_hud"), (g, dt) -> {
-            PracticeMode m = engine.session.mode();
-            if (!config.hudEnabled || m == PracticeMode.NONE || mc().gui.screen() instanceof CaportConfigScreen) return;
-            CaportConfigScreen.drawPracticeHud(g, mc().font, m, m == PracticeMode.LOCAL ? config.localHudColor : config.realHudColor, config.hudX, config.hudY, g.guiWidth(), g.guiHeight(), false);
+            PracticeMode m = engine.session.mode(); boolean fc = engine.isFreecamActive();
+            if (!config.hudEnabled || (m == PracticeMode.NONE && !fc) || mc().gui.screen() instanceof CaportConfigScreen) return;
+            int color = m == PracticeMode.LOCAL ? config.localHudColor : m == PracticeMode.REAL ? config.realHudColor : PracticeHudConfig.DEFAULT_FREECAM_COLOR;
+            CaportConfigScreen.drawPracticeHud(g, mc().font, PracticeHudConfig.hudLabel(m, fc), color, config.hudX, config.hudY, g.guiWidth(), g.guiHeight(), false);
         });
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("caport", "practice_hotbar"), (g, dt) -> {
             PracticeMode m = engine.session.mode();
@@ -84,18 +86,20 @@ public final class CaportClient implements ClientModInitializer, CaportEngine.Ho
                 g.fill(sx, y - 2, sx + 18, y - 1, c); g.fill(sx, y + 17, sx + 18, y + 18, c);
             }
         });
-        org.slf4j.LoggerFactory.getLogger("caport").info("caport 2.0.5 Fabric 26.3 initialized");
+        org.slf4j.LoggerFactory.getLogger("caport").info("caport 2.1.0 Fabric 26.3 initialized");
     }
 
     private static KeyMapping reg(String id, int key, KeyMapping.Category cat) { return KeyMappingHelper.registerKeyMapping(new KeyMapping(id, InputConstants.Type.KEYBOARD, key, cat)); }
     private static void drawHotbarItem(GuiGraphicsExtractor g, int x, int y, ItemStack stack, int accent) { g.fill(x - 1, y - 1, x + 17, y + 17, 0x88101016); g.fill(x - 1, y - 1, x + 17, y, accent); g.fakeItem(stack, x, y); }
     public boolean isLocalPracticeActive() { return engine.session.isLocal(); }
+    public boolean isFreecamActive() { return engine.isFreecamActive(); }
+    public boolean isCameraDetached() { return engine.isCameraDetached(); }
     public Vec3d localEyePosition(float pt) { return engine.localSim.eyePosition(pt); }
     public float localYaw(float pt) { return engine.localSim.interpolatedYaw(pt); }
     public float localPitch(float pt) { return engine.localSim.interpolatedPitch(pt); }
     public void turnLocalPractice(float dy, float dp) { engine.localSim.turn(dy, dp); }
     public boolean onLocalScroll(double v) { return engine.handleMouseWheel(v > 0 ? 1 : v < 0 ? -1 : 0); }
-    public void onServerTeleport() { if (engine.session.isLocal()) pendingServerTeleportExit = true; }
+    public void onServerTeleport() { if (engine.isCameraDetached()) pendingServerTeleportExit = true; }
     public boolean onRightClickUseItem() { return engine.handleRightClick(this); }
     public void blockChanged(ClientLevel world, int x, int y, int z) { if (world == mc().level) engine.plateIndex.invalidate(x, y, z); }
 

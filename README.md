@@ -2,13 +2,13 @@
 
 <p align="center">
   A client-side teleport &amp; practice helper for Minecraft Java.<br>
-  <strong>H</strong> TP onto block · <strong>J</strong> TP into block · <strong>Z</strong> Pressure plate TP · <strong>I</strong> Local Practice · <strong>O</strong> Real Practice
+  <strong>H</strong> TP onto block · <strong>J</strong> TP into block · <strong>Z</strong> Pressure plate TP · <strong>I</strong> Local Practice · <strong>O</strong> Real Practice · <strong>K</strong> Freecam
 </p>
 
 <p align="center">
   <img alt="Minecraft Java 1.8.9 and 26.3" src="https://img.shields.io/badge/Minecraft_Java-1.8.9_%7C_26.3-4C9A70?style=flat-square">
   <img alt="Forge and Fabric" src="https://img.shields.io/badge/Loaders-Forge_%7C_Fabric-6C55A3?style=flat-square">
-  <img alt="Latest version 2.0.5" src="https://img.shields.io/badge/Latest-2.0.5-3977B8?style=flat-square">
+  <img alt="Latest version 2.1.0" src="https://img.shields.io/badge/Latest-2.1.0-3977B8?style=flat-square">
 </p>
 
 **1.2.0 was Caport’s first official release.** Choose the download that matches your Minecraft version and mod loader. The two JARs are different.
@@ -49,6 +49,10 @@ All keybinds can be changed in **Options → Controls → caport** (1.8.9) or **
   - Right-click **Emerald** to save your current position.
   - Right-click **Red Dye** to run `/tp` back to your saved position.
   - Press **O** again to exit.
+- **K** — **Freecam**: Detaches your camera into NoClip free flight (`0` movement packets) while keeping your real character frozen.
+  - Available in normal gameplay and **Real Practice Mode** (unavailable inside **Local Practice Mode**).
+  - Adjust **Freecam Speed** (`0.5x`–`3.0x`) in the Caport config menu.
+  - **H / J / Z** aim from the Freecam camera; auto-exits on death, world change, or server teleport.
 - **Toggle Local Flight** (unbound by default): Set an optional keybind in Controls, toggle it in the config menu, or run `/caport flight`.
 - **Open Config Menu** (unbound by default): Set an optional keybind in Controls, click the **Caport** button in **Options** or the **Esc Pause Menu**, or run `/caport`.
 
@@ -58,7 +62,7 @@ All `/caport` commands run locally on your client and are never sent to the serv
 
 | Command | What it does |
 | --- | --- |
-| `/caport` | Opens the Caport settings menu (slots, HUD position & colors, TP range, cooldown, Local Flight). |
+| `/caport` | Opens the Caport settings menu (slots, HUD position & colors, TP range, cooldown, Local Flight, Freecam Speed). |
 | `/caport flight [on\|off]` | Toggles or sets creative flight availability in Local Practice Mode (default: ON). |
 | `/caport help` | Shows all Caport commands and their basic functions in chat. |
 

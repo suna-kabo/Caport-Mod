@@ -3,12 +3,13 @@ package io.github.suunxh.housingteleporthelper.core;
 /** Pure helpers for practice hotbar slots, draggable HUD coordinates, bright mode colors, and help text. */
 public final class PracticeHudConfig {
     public static final int DEFAULT_EMERALD_SLOT = 1, DEFAULT_RED_DYE_SLOT = 2;
-    public static final double DEFAULT_HUD_X = 0.02, DEFAULT_HUD_Y = 0.02;
-    public static final int DEFAULT_LOCAL_COLOR = 0x55FFFF, DEFAULT_REAL_COLOR = 0xFFAA00;
+    public static final double DEFAULT_HUD_X = 0.02, DEFAULT_HUD_Y = 0.02, DEFAULT_FREECAM_SPEED = 1.0;
+    public static final int DEFAULT_LOCAL_COLOR = 0x55FFFF, DEFAULT_REAL_COLOR = 0xFFAA00, DEFAULT_FREECAM_COLOR = 0x55FF55;
     public static final int[] PALETTE_RGB = { 0x55FFFF, 0xFFAA00, 0x55FF55, 0xFFFF55, 0xFF55FF, 0xFF5555 };
     public static final String[] PALETTE_NAMES = { "Aqua", "Gold", "Lime", "Yellow", "Pink", "Coral" };
     private static final double[] RANGE_PRESETS = { 32, 64, 96, 128, 160, 192, 256 };
     private static final int[] COOLDOWN_PRESETS = { 0, 1, 2, 4, 8, 10, 20 };
+    private static final double[] FREECAM_SPEED_PRESETS = { 0.5, 1.0, 1.5, 2.0, 3.0 };
 
     private PracticeHudConfig() { }
 
@@ -45,7 +46,20 @@ public final class PracticeHudConfig {
         for (int p : COOLDOWN_PRESETS) if (p > current) return p;
         return COOLDOWN_PRESETS[0];
     }
+    public static double clampFreecamSpeed(double v, double fallback) { return !Double.isFinite(v) ? fallback : Math.max(0.25, Math.min(5.0, v)); }
+    public static double cycleFreecamSpeed(double current) {
+        for (double p : FREECAM_SPEED_PRESETS) if (p > current + 1e-6) return p;
+        return FREECAM_SPEED_PRESETS[0];
+    }
+    public static String hudLabel(PracticeMode mode, boolean freecam) {
+        if (mode == PracticeMode.LOCAL) return mode.label();
+        if (mode == PracticeMode.REAL) return freecam ? "Real Practice · Freecam" : mode.label();
+        return freecam ? "Freecam" : "";
+    }
     public static String settingLabel(int id, int em, int red, boolean hud, double range, int lc, int rc, int cd, boolean flight) {
+        return settingLabel(id, em, red, hud, range, lc, rc, cd, flight, DEFAULT_FREECAM_SPEED);
+    }
+    public static String settingLabel(int id, int em, int red, boolean hud, double range, int lc, int rc, int cd, boolean flight, double freecamSpeed) {
         switch (id) {
             case 0: return "Emerald Slot: " + em;
             case 1: return "Red Dye Slot: " + red;
@@ -54,7 +68,8 @@ public final class PracticeHudConfig {
             case 4: return "Local Color: " + colorName(lc);
             case 5: return "Real Color: " + colorName(rc);
             case 6: return "TP Cooldown: " + cd + "t";
-            default: return "Local Flight: " + (flight ? "ON" : "OFF");
+            case 7: return "Local Flight: " + (flight ? "ON" : "OFF");
+            default: return "Freecam Speed: " + String.format(java.util.Locale.ROOT, "%.1fx", clampFreecamSpeed(freecamSpeed, DEFAULT_FREECAM_SPEED));
         }
     }
     public static String[] helpLines() {
@@ -62,7 +77,7 @@ public final class PracticeHudConfig {
             "Commands:", "  /caport - Open the Caport config menu",
             "  /caport flight [on|off] - Toggle Local Practice flight",
             "  /caport help - Show all Caport commands and basic functions",
-            "Keys (Options -> Controls -> caport): H (TP onto block), J (TP into block), Z (Pressure plate TP), I (Local Practice), O (Real Practice)"
+            "Keys (Options -> Controls -> caport): H (TP onto block), J (TP into block), Z (Pressure plate TP), I (Local Practice), O (Real Practice), K (Freecam)"
         };
     }
 }

@@ -84,6 +84,35 @@ public class PracticeSessionTest {
         engine.toggleLocalFlight(host);
         assertFalse(host.flightEnabled);
         assertEquals(java.util.Collections.singletonList(CaportEngine.Sound.MODE_OFF), host.sounds);
+
+        // Freecam is blocked inside Local Mode
+        host.sounds.clear();
+        host.actionsDown = new boolean[] { false, false, false, false, false, false, false, true };
+        engine.endTick(host);
+        host.actionsDown = new boolean[8];
+        engine.endTick(host);
+        assertFalse("Freecam must not activate in Local Mode", engine.isFreecamActive());
+        assertTrue(host.lastMessage != null && host.lastMessage.contains("unavailable"));
+
+        // Exit Local Mode -> Freecam activates in No Mode, and Real Mode toggles alongside Freecam
+        host.actionsDown = new boolean[] { false, false, false, false, false, true, false, false };
+        engine.endTick(host);
+        host.actionsDown = new boolean[8];
+        engine.endTick(host);
+        assertFalse(engine.session.isLocal());
+
+        host.actionsDown = new boolean[] { false, false, false, false, false, false, false, true };
+        engine.endTick(host);
+        host.actionsDown = new boolean[8];
+        engine.endTick(host);
+        assertTrue("Freecam must activate outside Local Mode", engine.isFreecamActive());
+        assertFalse("Scroll must not be captured in Freecam", engine.handleMouseWheel(1));
+
+        host.actionsDown = new boolean[] { false, false, false, false, true, false, false, false };
+        engine.endTick(host);
+        host.actionsDown = new boolean[8];
+        engine.endTick(host);
+        assertTrue("Real Mode + Freecam work together", engine.session.isReal() && engine.isFreecamActive());
     }
 
     private static final class FakeHost implements CaportEngine.Host, CaportEngine.ConfigView {
@@ -91,9 +120,10 @@ public class PracticeSessionTest {
         final java.util.List<String> commands = new java.util.ArrayList<String>();
         final FakeWorld world = new FakeWorld().solid(0, 63, 0);
         final Object player = new Object(), conn = new Object();
-        boolean[] actionsDown = new boolean[7];
+        boolean[] actionsDown = new boolean[8];
         boolean flightEnabled = true;
         int hotbarSlot;
+        String lastMessage;
 
         @Override public CaportEngine.ConfigView config() { return this; }
         @Override public double targetRange() { return 128; }
@@ -125,10 +155,10 @@ public class PracticeSessionTest {
         @Override public boolean checkAndClearServerTeleport() { return false; }
         @Override public int realHotbarSlot() { return hotbarSlot; }
         @Override public void setRealHotbarSlot(int slot) { hotbarSlot = slot; }
-        @Override public int[] keyCodes(boolean hotbar) { return hotbar ? new int[] {2,3,4,5,6,7,8,9,10} : new int[] {35,36,44,25,24,23,33}; }
+        @Override public int[] keyCodes(boolean hotbar) { return hotbar ? new int[] {2,3,4,5,6,7,8,9,10} : new int[] {35,36,44,25,24,23,33,37}; }
         @Override public boolean[] keysDown(boolean hotbar) {
             if (hotbar) return new boolean[9];
-            return actionsDown.length == 7 ? actionsDown : java.util.Arrays.copyOf(actionsDown, 7);
+            return actionsDown.length == 8 ? actionsDown : java.util.Arrays.copyOf(actionsDown, 8);
         }
         @Override public int moveMask() { return 0; }
         @Override public void onWorldChanged(Object newWorld) { }
@@ -137,7 +167,7 @@ public class PracticeSessionTest {
         @Override public void syncLocalCamera(boolean positionOnly) { }
         @Override public void openConfigScreen() { }
         @Override public void sendCommand(String command) { commands.add(command); }
-        @Override public void message(PracticeMode tag, String text, boolean green) { }
+        @Override public void message(PracticeMode tag, String text, boolean green) { lastMessage = text; }
         @Override public void messageModeToggle(PracticeMode mode, String tail) { }
         @Override public void playSound(CaportEngine.Sound sound) { sounds.add(sound); }
     }

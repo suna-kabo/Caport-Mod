@@ -12,8 +12,8 @@ public abstract class PracticeInputMixin {
 
     @Inject(method = "handleKeybinds", at = @At("HEAD"))
     private void caport$drainLocal(CallbackInfo ci) {
-        if (CaportClient.instance == null || !CaportClient.instance.isLocalPracticeActive()) return;
-        for (KeyMapping kb : options.keyHotbarSlots) while (kb.consumeClick()) { }
+        if (CaportClient.instance == null || !CaportClient.instance.isCameraDetached()) return;
+        if (CaportClient.instance.isLocalPracticeActive()) for (KeyMapping kb : options.keyHotbarSlots) while (kb.consumeClick()) { }
         while (options.keyDrop.consumeClick()) { }
         while (options.keySwapOffhand.consumeClick()) { }
         while (options.keyAttack.consumeClick()) { }
@@ -22,14 +22,14 @@ public abstract class PracticeInputMixin {
     }
 
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
-    private void caport$continueAttack(boolean leftClick, CallbackInfo ci) { if (CaportClient.instance != null && CaportClient.instance.isLocalPracticeActive()) ci.cancel(); }
+    private void caport$continueAttack(boolean leftClick, CallbackInfo ci) { if (CaportClient.instance != null && CaportClient.instance.isCameraDetached()) ci.cancel(); }
 
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void caport$useItem(CallbackInfo ci) { if (CaportClient.instance != null && CaportClient.instance.onRightClickUseItem()) ci.cancel(); }
 
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
-    private void caport$attack(CallbackInfoReturnable<Boolean> cir) { if (CaportClient.instance != null && CaportClient.instance.isLocalPracticeActive()) cir.setReturnValue(false); }
+    private void caport$attack(CallbackInfoReturnable<Boolean> cir) { if (CaportClient.instance != null && CaportClient.instance.isCameraDetached()) cir.setReturnValue(false); }
 
     @Inject(method = "pickBlockOrEntity", at = @At("HEAD"), cancellable = true)
-    private void caport$pick(CallbackInfo ci) { if (CaportClient.instance != null && CaportClient.instance.isLocalPracticeActive()) ci.cancel(); }
+    private void caport$pick(CallbackInfo ci) { if (CaportClient.instance != null && CaportClient.instance.isCameraDetached()) ci.cancel(); }
 }

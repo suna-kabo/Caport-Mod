@@ -34,8 +34,8 @@ public final class CaportGuiHooks {
         Minecraft mc = Minecraft.getMinecraft();
         int use = mc.gameSettings.keyBindUseItem.getKeyCode();
         boolean isUse = (use < 0 && e.button == use + 100) || e.button == 1;
-        if (handler.activeMode() == PracticeMode.LOCAL && mc.currentScreen == null && mc.inGameHasFocus) {
-            if (e.dwheel != 0 && handler.handleMouseWheel(e.dwheel)) { e.setCanceled(true); return; }
+        if (handler.isCameraDetached() && mc.currentScreen == null && mc.inGameHasFocus) {
+            if (handler.activeMode() == PracticeMode.LOCAL && e.dwheel != 0 && handler.handleMouseWheel(e.dwheel)) { e.setCanceled(true); return; }
             int atk = mc.gameSettings.keyBindAttack.getKeyCode(), pick = mc.gameSettings.keyBindPickBlock.getKeyCode();
             boolean isAtk = (atk < 0 && e.button == atk + 100) || e.button == 0;
             boolean isPick = (pick < 0 && e.button == pick + 100) || e.button == 2;
@@ -46,14 +46,15 @@ public final class CaportGuiHooks {
     }
 
     @SubscribeEvent public void onPlayerInteract(PlayerInteractEvent e) {
-        if (e.entityPlayer == Minecraft.getMinecraft().thePlayer && (handler.activeMode() == PracticeMode.LOCAL
+        if (e.entityPlayer == Minecraft.getMinecraft().thePlayer && (handler.isCameraDetached()
                 || (handler.activeMode() == PracticeMode.REAL && handler.isHoldingVirtualTool()))) e.setCanceled(true);
     }
 
     @SubscribeEvent public void onRenderOverlay(RenderGameOverlayEvent.Text e) {
-        PracticeMode mode = handler.activeMode();
-        if (!config.hudEnabled || mode == PracticeMode.NONE || Minecraft.getMinecraft().currentScreen instanceof CaportConfigScreen) return;
-        drawPracticeHud(Minecraft.getMinecraft().fontRendererObj, mode, mode == PracticeMode.LOCAL ? config.localHudColor : config.realHudColor,
+        PracticeMode mode = handler.activeMode(); boolean fc = handler.isFreecamActive();
+        if (!config.hudEnabled || (mode == PracticeMode.NONE && !fc) || Minecraft.getMinecraft().currentScreen instanceof CaportConfigScreen) return;
+        int color = mode == PracticeMode.LOCAL ? config.localHudColor : mode == PracticeMode.REAL ? config.realHudColor : PracticeHudConfig.DEFAULT_FREECAM_COLOR;
+        drawPracticeHud(Minecraft.getMinecraft().fontRendererObj, PracticeHudConfig.hudLabel(mode, fc), color,
                 config.hudX, config.hudY, e.resolution.getScaledWidth(), e.resolution.getScaledHeight(), false);
     }
 
@@ -82,11 +83,10 @@ public final class CaportGuiHooks {
         GlStateManager.disableRescaleNormal();
     }
 
-    public static int hudWidth(FontRenderer font, PracticeMode mode) { return Math.max(88, font.getStringWidth(mode.label()) + 14); }
+    public static int hudWidth(FontRenderer font, String label) { return Math.max(88, font.getStringWidth(label) + 14); }
 
-    public static void drawPracticeHud(FontRenderer font, PracticeMode mode, int rgb, double nx, double ny, int sw, int sh, boolean preview) {
-        String label = mode.label();
-        int boxW = hudWidth(font, mode), x = PracticeHudConfig.pixelCoord(nx, sw, boxW), y = PracticeHudConfig.pixelCoord(ny, sh, HUD_HEIGHT);
+    public static void drawPracticeHud(FontRenderer font, String label, int rgb, double nx, double ny, int sw, int sh, boolean preview) {
+        int boxW = hudWidth(font, label), x = PracticeHudConfig.pixelCoord(nx, sw, boxW), y = PracticeHudConfig.pixelCoord(ny, sh, HUD_HEIGHT);
         int argb = 0xFF000000 | (rgb & 0xFFFFFF);
         Gui.drawRect(x, y, x + boxW, y + HUD_HEIGHT, preview ? 0xCC181820 : 0xAA101016);
         Gui.drawRect(x, y, x + 3, y + HUD_HEIGHT, argb);

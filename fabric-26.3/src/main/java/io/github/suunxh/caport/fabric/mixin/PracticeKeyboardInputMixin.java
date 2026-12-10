@@ -12,6 +12,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class PracticeKeyboardInputMixin extends ClientInput {
     @Inject(method = "tick", at = @At("TAIL"))
     private void caport$freezeReal(CallbackInfo ci) {
-        if (CaportClient.instance != null && CaportClient.instance.isLocalPracticeActive()) { keyPresses = Input.EMPTY; moveVector = Vec2.ZERO; }
+        if (CaportClient.instance != null && CaportClient.instance.isCameraDetached()) { keyPresses = Input.EMPTY; moveVector = Vec2.ZERO; }
     }
 }

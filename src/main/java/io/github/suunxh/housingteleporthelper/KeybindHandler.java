@@ -28,7 +28,8 @@ public final class KeybindHandler implements CaportEngine.Host {
         new KeyBinding("key.housingteleporthelper.config", 0, "key.categories.housingteleporthelper"),
         new KeyBinding("key.housingteleporthelper.real_practice", Keyboard.KEY_O, "key.categories.housingteleporthelper"),
         new KeyBinding("key.housingteleporthelper.local_practice", Keyboard.KEY_I, "key.categories.housingteleporthelper"),
-        new KeyBinding("key.housingteleporthelper.local_flight", 0, "key.categories.housingteleporthelper")
+        new KeyBinding("key.housingteleporthelper.local_flight", 0, "key.categories.housingteleporthelper"),
+        new KeyBinding("key.housingteleporthelper.freecam", Keyboard.KEY_K, "key.categories.housingteleporthelper")
     };
     private final Minecraft mc = Minecraft.getMinecraft();
     private final ModConfiguration config;
@@ -45,14 +46,16 @@ public final class KeybindHandler implements CaportEngine.Host {
     public void requestOpenConfig() { engine.requestOpenConfig(); }
     public void setLocalFlight(Boolean enabled) { if (enabled == null) engine.toggleLocalFlight(this); else engine.setLocalFlight(this, enabled); }
     public PracticeMode activeMode() { return engine.session.mode(); }
+    public boolean isFreecamActive() { return engine.isFreecamActive(); }
+    public boolean isCameraDetached() { return engine.isCameraDetached(); }
     public int localSelectedSlot() { return engine.localSelectedSlot(); }
     public boolean isHoldingVirtualTool() { return engine.isHoldingVirtualTool(this); }
     public boolean handleMouseWheel(int dwheel) { return engine.handleMouseWheel(dwheel); }
     public boolean handlePracticeRightClick() { return engine.handleRightClick(this); }
 
     @SubscribeEvent public void onKeyInput(InputEvent.KeyInputEvent e) {
-        if (!engine.session.isLocal() || mc.thePlayer == null || mc.currentScreen != null || !mc.inGameHasFocus) return;
-        for (KeyBinding kb : mc.gameSettings.keyBindsHotbar) while (kb.isPressed()) { }
+        if (!engine.isCameraDetached() || mc.thePlayer == null || mc.currentScreen != null || !mc.inGameHasFocus) return;
+        if (engine.session.isLocal()) for (KeyBinding kb : mc.gameSettings.keyBindsHotbar) while (kb.isPressed()) { }
         while (mc.gameSettings.keyBindAttack.isPressed()) { }
         while (mc.gameSettings.keyBindPickBlock.isPressed()) { }
         while (mc.gameSettings.keyBindDrop.isPressed()) { }
@@ -60,7 +63,7 @@ public final class KeybindHandler implements CaportEngine.Host {
     }
 
     @SubscribeEvent public void onRenderTick(TickEvent.RenderTickEvent e) {
-        if (!engine.session.isLocal() || mc.thePlayer == null) { renderLockActive = false; return; }
+        if (!engine.isCameraDetached() || mc.thePlayer == null) { renderLockActive = false; return; }
         if (e.phase == TickEvent.Phase.START) {
             savedRealYaw = mc.thePlayer.rotationYaw; savedRealPitch = mc.thePlayer.rotationPitch;
             savedRealPrevYaw = mc.thePlayer.prevRotationYaw; savedRealPrevPitch = mc.thePlayer.prevRotationPitch;
@@ -91,7 +94,7 @@ public final class KeybindHandler implements CaportEngine.Host {
 
     @SubscribeEvent public void onClientTick(TickEvent.ClientTickEvent e) {
         if (e.phase == TickEvent.Phase.START) {
-            if (engine.session.isLocal() && mc.thePlayer != null) { clearLocalActionKeys(); engine.startTick(this); }
+            if (engine.isCameraDetached() && mc.thePlayer != null) { clearLocalActionKeys(); engine.startTick(this); }
             return;
         }
         if (e.phase != TickEvent.Phase.END) return;

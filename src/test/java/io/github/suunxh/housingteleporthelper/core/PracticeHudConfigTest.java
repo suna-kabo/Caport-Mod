@@ -41,12 +41,19 @@ public class PracticeHudConfigTest {
         assertEquals(32.0, PracticeHudConfig.cycleTargetRange(256.0), 0);
         assertEquals(4, PracticeHudConfig.cycleCooldown(2));
         assertEquals(0, PracticeHudConfig.cycleCooldown(20));
+        assertEquals(1.5, PracticeHudConfig.cycleFreecamSpeed(1.0), 0);
+        assertEquals(0.5, PracticeHudConfig.cycleFreecamSpeed(3.0), 0);
+        assertEquals("Freecam Speed: 1.5x", PracticeHudConfig.settingLabel(8, 1, 2, true, 128, 0x55FFFF, 0xFFAA00, 2, true, 1.5));
+        assertEquals("Freecam", PracticeHudConfig.hudLabel(PracticeMode.NONE, true));
+        assertEquals("Real Practice · Freecam", PracticeHudConfig.hudLabel(PracticeMode.REAL, true));
+        assertEquals("Local Practice", PracticeHudConfig.hudLabel(PracticeMode.LOCAL, true));
     }
 
     @Test public void helpLinesIncludeCommandsAndControlsHint() {
         String joined = String.join("\n", PracticeHudConfig.helpLines());
         assertTrue(joined.contains("/caport"));
         assertTrue(joined.contains("/caport help"));
+        assertTrue(joined.contains("K (Freecam)"));
         assertTrue(joined.contains("Controls"));
     }
 }

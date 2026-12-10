@@ -5,7 +5,7 @@ import net.minecraftforge.common.config.*;
 import java.io.File;
 
 public final class ModConfiguration implements CaportEngine.ConfigView {
-    public double targetRange, plateRange, coneHalfAngle, hudX, hudY;
+    public double targetRange, plateRange, coneHalfAngle, hudX, hudY, freecamSpeed = PracticeHudConfig.DEFAULT_FREECAM_SPEED;
     public int precision, cooldownTicks, emeraldSlot, redDyeSlot, localHudColor, realHudColor;
     public String commandTemplate;
     public boolean integerOnly, feedback, hudEnabled, corrected, localFlightEnabled = true;
@@ -23,6 +23,7 @@ public final class ModConfiguration implements CaportEngine.ConfigView {
     @Override public boolean corrected() { return corrected; }
     @Override public boolean localFlightEnabled() { return localFlightEnabled; }
     @Override public void setLocalFlightEnabled(boolean enabled) { localFlightEnabled = enabled; save(); }
+    @Override public double freecamSpeed() { return freecamSpeed; }
 
     public void load(File file) {
         Configuration c = savedConfig = new Configuration(file);
@@ -58,6 +59,7 @@ public final class ModConfiguration implements CaportEngine.ConfigView {
         }
         hudEnabled = c.get("practice", "hudEnabled", true, "Show practice mode HUD overlay.").getBoolean();
         localFlightEnabled = c.get("practice", "localFlightEnabled", true, "Allow creative flight in Local Practice mode.").getBoolean();
+        freecamSpeed = bounded(c, "practice", "freecamSpeed", PracticeHudConfig.DEFAULT_FREECAM_SPEED, 0.25, 5.0, "Freecam flight speed multiplier (0.25-5.0).");
         hudX = bounded(c, "practice", "hudX", PracticeHudConfig.DEFAULT_HUD_X, 0.0, 1.0, "Normalized horizontal HUD position.");
         hudY = bounded(c, "practice", "hudY", PracticeHudConfig.DEFAULT_HUD_Y, 0.0, 1.0, "Normalized vertical HUD position.");
         localHudColor = sanitizeColorProp(c, "localHudColor", PracticeHudConfig.DEFAULT_LOCAL_COLOR);
@@ -80,6 +82,7 @@ public final class ModConfiguration implements CaportEngine.ConfigView {
         redDyeSlot = PracticeHudConfig.resolveDistinctSlot(redDyeSlot, emeraldSlot);
         hudX = PracticeHudConfig.clampNormalized(hudX, PracticeHudConfig.DEFAULT_HUD_X);
         hudY = PracticeHudConfig.clampNormalized(hudY, PracticeHudConfig.DEFAULT_HUD_Y);
+        freecamSpeed = PracticeHudConfig.clampFreecamSpeed(freecamSpeed, PracticeHudConfig.DEFAULT_FREECAM_SPEED);
         localHudColor = PracticeHudConfig.sanitizeColor(localHudColor, PracticeHudConfig.DEFAULT_LOCAL_COLOR);
         realHudColor = PracticeHudConfig.sanitizeColor(realHudColor, PracticeHudConfig.DEFAULT_REAL_COLOR);
         savedConfig.get("general", "targetBlockRange", 128.0).set(targetRange);
@@ -88,6 +91,7 @@ public final class ModConfiguration implements CaportEngine.ConfigView {
         savedConfig.get("practice", "redDyeSlot", PracticeHudConfig.DEFAULT_RED_DYE_SLOT).set(redDyeSlot);
         savedConfig.get("practice", "hudEnabled", true).set(hudEnabled);
         savedConfig.get("practice", "localFlightEnabled", true).set(localFlightEnabled);
+        savedConfig.get("practice", "freecamSpeed", PracticeHudConfig.DEFAULT_FREECAM_SPEED).set(freecamSpeed);
         savedConfig.get("practice", "hudX", PracticeHudConfig.DEFAULT_HUD_X).set(hudX);
         savedConfig.get("practice", "hudY", PracticeHudConfig.DEFAULT_HUD_Y).set(hudY);
         savedConfig.get("practice", "localHudColor", PracticeHudConfig.DEFAULT_LOCAL_COLOR).set(localHudColor);

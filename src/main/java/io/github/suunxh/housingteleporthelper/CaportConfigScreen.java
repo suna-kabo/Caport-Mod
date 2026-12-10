@@ -15,14 +15,15 @@ public final class CaportConfigScreen extends GuiScreen {
 
     private String label(int id) {
         return PracticeHudConfig.settingLabel(id, config.emeraldSlot, config.redDyeSlot, config.hudEnabled,
-                config.targetRange, config.localHudColor, config.realHudColor, config.cooldownTicks, config.localFlightEnabled);
+                config.targetRange, config.localHudColor, config.realHudColor, config.cooldownTicks, config.localFlightEnabled, config.freecamSpeed);
     }
 
     @Override public void initGui() {
         buttonList.clear();
         int left = width / 2 - 155, right = width / 2 + 5, top = height / 6 + 24;
         for (int i = 0; i < 8; i++) buttonList.add(new GuiButton(i, (i & 1) == 0 ? left : right, top + (i >> 1) * 26, 150, 20, label(i)));
-        buttonList.add(new GuiButton(8, width / 2 - 100, top + 114, 200, 20, "Done"));
+        buttonList.add(new GuiButton(8, left, top + 104, 310, 20, label(8)));
+        buttonList.add(new GuiButton(9, width / 2 - 100, top + 130, 200, 20, "Done"));
     }
 
     @Override protected void actionPerformed(GuiButton b) {
@@ -35,7 +36,8 @@ public final class CaportConfigScreen extends GuiScreen {
             case 5: config.realHudColor = PracticeHudConfig.cycleColor(config.realHudColor); break;
             case 6: config.cooldownTicks = PracticeHudConfig.cycleCooldown(config.cooldownTicks); break;
             case 7: config.localFlightEnabled = !config.localFlightEnabled; break;
-            case 8: config.save(); mc.displayGuiScreen(parent); return;
+            case 8: config.freecamSpeed = PracticeHudConfig.cycleFreecamSpeed(config.freecamSpeed); break;
+            case 9: config.save(); mc.displayGuiScreen(parent); return;
             default: return;
         }
         b.displayString = label(b.id);
@@ -46,12 +48,12 @@ public final class CaportConfigScreen extends GuiScreen {
         drawCenteredString(fontRendererObj, "Caport Settings", width / 2, height / 6 - 4, 0xFFFFFF);
         drawCenteredString(fontRendererObj, "Drag the HUD preview box to reposition it. Keybinds are in Options -> Controls.", width / 2, height / 6 + 10, 0xAAAAAA);
         super.drawScreen(mx, my, pt);
-        if (config.hudEnabled) CaportGuiHooks.drawPracticeHud(fontRendererObj, PracticeMode.LOCAL, config.localHudColor, config.hudX, config.hudY, width, height, true);
+        if (config.hudEnabled) CaportGuiHooks.drawPracticeHud(fontRendererObj, PracticeMode.LOCAL.label(), config.localHudColor, config.hudX, config.hudY, width, height, true);
     }
 
     @Override protected void mouseClicked(int mx, int my, int btn) throws IOException {
         if (btn == 0 && config.hudEnabled) {
-            int bw = CaportGuiHooks.hudWidth(fontRendererObj, PracticeMode.LOCAL), bh = CaportGuiHooks.HUD_HEIGHT;
+            int bw = CaportGuiHooks.hudWidth(fontRendererObj, PracticeMode.LOCAL.label()), bh = CaportGuiHooks.HUD_HEIGHT;
             int hx = PracticeHudConfig.pixelCoord(config.hudX, width, bw), hy = PracticeHudConfig.pixelCoord(config.hudY, height, bh);
             if (mx >= hx && mx <= hx + bw && my >= hy && my <= hy + bh) { draggingHud = true; dragOffsetX = mx - hx; dragOffsetY = my - hy; return; }
         }
@@ -60,7 +62,7 @@ public final class CaportConfigScreen extends GuiScreen {
 
     @Override protected void mouseClickMove(int mx, int my, int btn, long t) {
         if (draggingHud) {
-            int bw = CaportGuiHooks.hudWidth(fontRendererObj, PracticeMode.LOCAL);
+            int bw = CaportGuiHooks.hudWidth(fontRendererObj, PracticeMode.LOCAL.label());
             config.hudX = PracticeHudConfig.toNormalized(mx - dragOffsetX, width, bw);
             config.hudY = PracticeHudConfig.toNormalized(my - dragOffsetY, height, CaportGuiHooks.HUD_HEIGHT);
             return;

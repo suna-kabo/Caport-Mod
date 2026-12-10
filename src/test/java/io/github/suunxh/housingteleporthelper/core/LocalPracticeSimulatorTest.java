@@ -475,4 +475,66 @@ public class LocalPracticeSimulatorTest {
         assertEquals(0.6, s10.height(), 1e-6);
         assertEquals(0.4F, s10.eyeHeight(), 1e-6);
     }
+
+    @Test public void legacyAirSprintDelaySoulSandOnIceBwmmAndFreecamWork() {
+        // 1.8.9 1-tick jumpMovementFactor delay: starting mid-air sprint applies 0.02 on tick 1 and 0.026 on tick 2 (vs 26.3 immediate)
+        FakeWorld air18 = new FakeWorld(), air26 = new FakeWorld();
+        air26.modernFluid = true;
+        LocalPracticeSimulator s18 = new LocalPracticeSimulator(), s26 = new LocalPracticeSimulator();
+        s18.resetTo(new Checkpoint(0.5, 70.0, 0.5, 0.0F, 0.0F));
+        s26.resetTo(new Checkpoint(0.5, 70.0, 0.5, 0.0F, 0.0F));
+        s18.tick(air18, true, false, false, false, false, false, true);
+        s26.tick(air26, true, false, false, false, false, false, true);
+        assertTrue("1.8.9 first mid-air sprint tick uses 0.02 vs 26.3 0.026", s18.z() < s26.z() - 0.004);
+        double z1 = s18.z();
+        s18.tick(air18, true, false, false, false, false, false, true);
+        assertTrue("1.8.9 second mid-air sprint tick accelerates with 0.026", (s18.z() - z1) > 0.035);
+
+        // 1.8.9 0.875-tall block (e.g. Soul Sand / 7-layer snow) over Ice (by=62) reads Ice slipperiness via floor(y) - 1
+        FakeWorld soulIce = new FakeWorld(), soulStone = new FakeWorld();
+        for (int z = 0; z <= 14; z++) {
+            soulIce.shape(0, 63, z, new Box(0, 63, z, 1, 63.875, z + 1)).solid(0, 62, z);
+            soulIce.friction.put(soulIce.key(0, 62, z), 0.98F);
+            soulStone.shape(0, 63, z, new Box(0, 63, z, 1, 63.875, z + 1)).solid(0, 62, z);
+        }
+        LocalPracticeSimulator si = new LocalPracticeSimulator(), ss = new LocalPracticeSimulator();
+        si.resetTo(new Checkpoint(0.5, 63.875, 0.5, 0.0F, 0.0F), soulIce);
+        ss.resetTo(new Checkpoint(0.5, 63.875, 0.5, 0.0F, 0.0F), soulStone);
+        si.tick(soulIce, true, false, false, false, false, false, true);
+        ss.tick(soulStone, true, false, false, false, false, false, true);
+        assertTrue("1.8.9 0.875-block over Ice reads 0.98 slipperiness on tick 1 (slow start ~0.03 vs Stone ~0.13)",
+                si.z() - 0.5 < 0.05 && ss.z() - 0.5 > 0.10);
+        for (int i = 0; i < 9; i++) {
+            si.tick(soulIce, true, false, false, false, false, false, true);
+            ss.tick(soulStone, true, false, false, false, false, false, true);
+        }
+        double iceCoastStart = si.z(), stoneCoastStart = ss.z();
+        for (int i = 0; i < 10; i++) {
+            si.tick(soulIce, false, false, false, false, false, false, false);
+            ss.tick(soulStone, false, false, false, false, false, false, false);
+        }
+        assertTrue("1.8.9 0.875-block over Ice must glide farther than over Stone",
+                (si.z() - iceCoastStart) > (ss.z() - stoneCoastStart) * 2.0);
+
+        // Classic 4-block gap (momentum sprint-jump): pre-hop lands near z=5.23 with momentum, 2nd jump clears z=5..8 onto z>=9
+        FakeWorld gap = flatFloor(0, 0, 0, 4);
+        for (int z = 9; z <= 13; z++) gap.solid(0, 63, z);
+        LocalPracticeSimulator sb = new LocalPracticeSimulator();
+        sb.resetTo(new Checkpoint(0.5, 64.0, 2.30, 0.0F, 0.0F), gap);
+        for (int i = 0; i < 24; i++) sb.tick(gap, true, false, false, false, sb.onGround(), false, true);
+        assertTrue("4-block momentum jump must land on z>=9 platform: z=" + sb.z() + " y=" + sb.y(),
+                sb.z() >= 8.7 && sb.y() >= 64.0 - 1e-6);
+
+        // Freecam NoClip passes through solid walls, ignores gravity, and scales with speed multiplier
+        FakeWorld walled = flatFloor(0, 0, 0, 10).solid(0, 64, 1).solid(0, 65, 1);
+        LocalPracticeSimulator fcSlow = new LocalPracticeSimulator(), fcFast = new LocalPracticeSimulator();
+        fcSlow.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), walled);
+        fcFast.resetTo(new Checkpoint(0.5, 64.0, 0.5, 0.0F, 0.0F), walled);
+        for (int i = 0; i < 6; i++) {
+            fcSlow.tickFreecam(true, false, false, false, false, false, false, 0.5);
+            fcFast.tickFreecam(true, false, false, false, true, false, false, 2.0);
+        }
+        assertTrue("Freecam must pass through solid wall at z=1", fcSlow.z() > 1.0 && fcFast.z() > fcSlow.z() * 2.5);
+        assertTrue("Freecam jump must ascend with no gravity drop", fcFast.y() > 65.0);
+    }
 }
