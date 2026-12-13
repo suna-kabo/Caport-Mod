@@ -6,7 +6,7 @@ import java.io.File;
 
 public final class ModConfiguration implements CaportEngine.ConfigView {
     public double targetRange, plateRange, coneHalfAngle, hudX, hudY, freecamSpeed = PracticeHudConfig.DEFAULT_FREECAM_SPEED;
-    public int precision, cooldownTicks, emeraldSlot, redDyeSlot, localHudColor, realHudColor;
+    public int precision, cooldownTicks, emeraldSlot, redDyeSlot, slimeballSlot, localHudColor, realHudColor;
     public String commandTemplate;
     public boolean integerOnly, feedback, hudEnabled, corrected, localFlightEnabled = true;
     private Configuration savedConfig;
@@ -20,6 +20,7 @@ public final class ModConfiguration implements CaportEngine.ConfigView {
     @Override public String commandTemplate() { return commandTemplate; }
     @Override public int emeraldSlot() { return emeraldSlot; }
     @Override public int redDyeSlot() { return redDyeSlot; }
+    @Override public int slimeballSlot() { return slimeballSlot; }
     @Override public boolean corrected() { return corrected; }
     @Override public boolean localFlightEnabled() { return localFlightEnabled; }
     @Override public void setLocalFlightEnabled(boolean enabled) { localFlightEnabled = enabled; save(); }
@@ -57,6 +58,10 @@ public final class ModConfiguration implements CaportEngine.ConfigView {
         if ((redDyeSlot = PracticeHudConfig.resolveDistinctSlot(rawRed, emeraldSlot)) != rawRed) {
             c.get("practice", "redDyeSlot", redDyeSlot).set(redDyeSlot); corrected = true;
         }
+        int rawSlime = (int) bounded(c, "practice", "slimeballSlot", PracticeHudConfig.DEFAULT_SLIMEBALL_SLOT, 1, 9, "Virtual hotbar slot (1-9) for Slimeball Local Practice exit.");
+        if ((slimeballSlot = PracticeHudConfig.resolveDistinctSlot(rawSlime, emeraldSlot, redDyeSlot)) != rawSlime) {
+            c.get("practice", "slimeballSlot", slimeballSlot).set(slimeballSlot); corrected = true;
+        }
         hudEnabled = c.get("practice", "hudEnabled", true, "Show practice mode HUD overlay.").getBoolean();
         localFlightEnabled = c.get("practice", "localFlightEnabled", true, "Allow creative flight in Local Practice mode.").getBoolean();
         freecamSpeed = bounded(c, "practice", "freecamSpeed", PracticeHudConfig.DEFAULT_FREECAM_SPEED, 0.25, 5.0, "Freecam flight speed multiplier (0.25-5.0).");
@@ -80,6 +85,7 @@ public final class ModConfiguration implements CaportEngine.ConfigView {
         cooldownTicks = Math.max(0, Math.min(1200, cooldownTicks));
         emeraldSlot = PracticeHudConfig.clampSlot(emeraldSlot, PracticeHudConfig.DEFAULT_EMERALD_SLOT);
         redDyeSlot = PracticeHudConfig.resolveDistinctSlot(redDyeSlot, emeraldSlot);
+        slimeballSlot = PracticeHudConfig.resolveDistinctSlot(slimeballSlot, emeraldSlot, redDyeSlot);
         hudX = PracticeHudConfig.clampNormalized(hudX, PracticeHudConfig.DEFAULT_HUD_X);
         hudY = PracticeHudConfig.clampNormalized(hudY, PracticeHudConfig.DEFAULT_HUD_Y);
         freecamSpeed = PracticeHudConfig.clampFreecamSpeed(freecamSpeed, PracticeHudConfig.DEFAULT_FREECAM_SPEED);
@@ -89,6 +95,7 @@ public final class ModConfiguration implements CaportEngine.ConfigView {
         savedConfig.get("general", "directCommandCooldownTicks", (double) cooldownTicks).set((double) cooldownTicks);
         savedConfig.get("practice", "emeraldSlot", PracticeHudConfig.DEFAULT_EMERALD_SLOT).set(emeraldSlot);
         savedConfig.get("practice", "redDyeSlot", PracticeHudConfig.DEFAULT_RED_DYE_SLOT).set(redDyeSlot);
+        savedConfig.get("practice", "slimeballSlot", PracticeHudConfig.DEFAULT_SLIMEBALL_SLOT).set(slimeballSlot);
         savedConfig.get("practice", "hudEnabled", true).set(hudEnabled);
         savedConfig.get("practice", "localFlightEnabled", true).set(localFlightEnabled);
         savedConfig.get("practice", "freecamSpeed", PracticeHudConfig.DEFAULT_FREECAM_SPEED).set(freecamSpeed);
@@ -103,7 +110,7 @@ public final class ModConfiguration implements CaportEngine.ConfigView {
         Property p = c.get(cat, name, def, desc);
         double v = p.getDouble(def);
         boolean integral = name.equals("coordinatePrecision") || name.equals("directCommandCooldownTicks")
-                || name.equals("emeraldSlot") || name.equals("redDyeSlot");
+                || name.equals("emeraldSlot") || name.equals("redDyeSlot") || name.equals("slimeballSlot");
         if (!Double.isFinite(v) || v < min || v > max || (integral && v != Math.floor(v))) {
             p.set(def); corrected = true; return def;
         }

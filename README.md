@@ -8,7 +8,7 @@
 <p align="center">
   <img alt="Minecraft Java 1.8.9 and 26.3" src="https://img.shields.io/badge/Minecraft_Java-1.8.9_%7C_26.3-4C9A70?style=flat-square">
   <img alt="Forge and Fabric" src="https://img.shields.io/badge/Loaders-Forge_%7C_Fabric-6C55A3?style=flat-square">
-  <img alt="Latest version 2.1.0" src="https://img.shields.io/badge/Latest-2.1.0-3977B8?style=flat-square">
+  <img alt="Latest version 2.1.1" src="https://img.shields.io/badge/Latest-2.1.1-3977B8?style=flat-square">
 </p>
 
 **1.2.0 was Caport’s first official release.** Choose the download that matches your Minecraft version and mod loader. The two JARs are different.
@@ -38,14 +38,15 @@ All keybinds can be changed in **Options → Controls → caport** (1.8.9) or **
 - **H** — **TP Onto Block**: Directly teleports (`/tp`) onto the block you are looking at (up to 128 blocks by default).
 - **J** — **TP Into Block**: Directly teleports (`/tp`) inside the space of the block you are looking at.
 - **Z** — **Pressure Plate TP**: Teleports to the pressure plate you are aiming at (or falls back to the nearest plate in front of you).
-- **I** — **Local Practice Mode**: Simulates a local practice player in the current world without moving your real character or sending movement/teleport packets to the server.
+- **I** — **Local Practice Mode**: Simulates a local practice player in the current world without moving your real character or sending movement/teleport packets to the server. Entering automatically selects the Red Dye slot; exiting restores your original hotbar slot.
   - Switch virtual hotbar slots with `1–9` or mouse scroll without modifying your real inventory.
   - Virtual **Emerald** (default slot 1): Right-click to save your local practice checkpoint.
   - Virtual **Red Dye** (default slot 2): Right-click to reset back to your local checkpoint (0 server packets).
+  - Virtual **Slimeball** (default slot 3): Right-click to exit Local Practice Mode and return to your real character.
   - **H / J / Z** inside Local Practice Mode move only the local simulated player.
   - Double-tap Space to toggle **Local Flight** (enabled by default; toggleable via keybind, config menu, or `/caport flight`).
-  - Press **I** again to exit and return to your real character.
-- **O** — **Real Practice Mode**: Shows a client-side virtual **Emerald** (default slot 1) and **Red Dye** (default slot 2) on your hotbar without modifying your real inventory.
+  - Press **I** again (or right-click **Slimeball**) to exit and return to your real character.
+- **O** — **Real Practice Mode**: Shows a client-side virtual **Emerald** (default slot 1) and **Red Dye** (default slot 2) on your hotbar without modifying your real inventory. Entering automatically selects the Red Dye slot; exiting or switching modes restores your original hotbar slot.
   - Right-click **Emerald** to save your current position.
   - Right-click **Red Dye** to run `/tp` back to your saved position.
   - Press **O** again to exit.

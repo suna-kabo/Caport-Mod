@@ -39,10 +39,15 @@ public class PracticeSessionTest {
         assertEquals(PracticeSession.VirtualAction.RETURN_CHECKPOINT, session.actionForHotbarSlot(1, 1, 2));
         assertEquals(PracticeSession.VirtualAction.NONE, session.actionForHotbarSlot(2, 1, 2));
         assertEquals(PracticeSession.VirtualAction.SAVE_CHECKPOINT, session.actionForHotbarSlot(8, 9, 5));
+        assertEquals(PracticeSession.VirtualAction.NONE, session.actionForHotbarSlot(2, 1, 2, 3));
+
+        session.toggleLocal(new Checkpoint(0, 64, 0, 0, 0));
+        assertEquals(PracticeSession.VirtualAction.EXIT_PRACTICE, session.actionForHotbarSlot(2, 1, 2, 3));
 
         session.resetSession();
         assertEquals(PracticeMode.NONE, session.mode());
         assertEquals(PracticeSession.VirtualAction.NONE, session.actionForHotbarSlot(0, 1, 2));
+        assertEquals(PracticeSession.VirtualAction.NONE, session.actionForHotbarSlot(2, 1, 2, 3));
     }
 
     @Test public void checkpointSavePlaysSoundInBothModesAndRealTpPlaysNoModSound() {
@@ -66,11 +71,13 @@ public class PracticeSessionTest {
         assertEquals(1, host.commands.size());
 
         host.actionsDown = new boolean[] { false, false, false, false, false, true };
-        engine.endTick(host); // switch to Local mode
+        engine.endTick(host); // switch to Local mode (auto-selects Red Dye slot 1)
         host.actionsDown = new boolean[6];
         engine.endTick(host);
         host.sounds.clear();
+        assertEquals(1, engine.localSelectedSlot());
 
+        assertTrue(engine.handleMouseWheel(1)); // Move virtual hotbar 1 -> 0 (Emerald)
         assertTrue(engine.handleRightClick(host)); // Emerald in Local
         assertEquals(java.util.Collections.singletonList(CaportEngine.Sound.SAVE), host.sounds);
 
@@ -113,6 +120,81 @@ public class PracticeSessionTest {
         host.actionsDown = new boolean[8];
         engine.endTick(host);
         assertTrue("Real Mode + Freecam work together", engine.session.isReal() && engine.isFreecamActive());
+    }
+
+    @Test public void localSlimeballExitsAndSlotSwitchingRestoresOriginalHotbarSlot() {
+        CaportEngine engine = new CaportEngine();
+        FakeHost host = new FakeHost();
+        host.hotbarSlot = 6;
+
+        // Real Mode auto-selects Red Dye (slot 2 -> index 1) and restores original slot on exit
+        pressAction(engine, host, 4);
+        assertEquals(PracticeMode.REAL, engine.session.mode());
+        assertEquals(1, host.hotbarSlot);
+        pressAction(engine, host, 4);
+        assertEquals(PracticeMode.NONE, engine.session.mode());
+        assertEquals(6, host.hotbarSlot);
+
+        // Local Mode auto-selects Red Dye virtually while keeping real slot 6; right-clicking Slimeball exits
+        pressAction(engine, host, 5);
+        assertEquals(PracticeMode.LOCAL, engine.session.mode());
+        assertEquals(1, engine.localSelectedSlot());
+        assertEquals(6, host.hotbarSlot);
+        host.sounds.clear();
+        assertTrue(engine.handleMouseWheel(-1)); // 1 (Red Dye) -> 2 (Slimeball)
+        assertEquals(2, engine.localSelectedSlot());
+        assertTrue(engine.handleRightClick(host));
+        assertEquals(PracticeMode.NONE, engine.session.mode());
+        assertEquals(6, host.hotbarSlot);
+        assertEquals(java.util.Collections.singletonList(CaportEngine.Sound.MODE_OFF), host.sounds);
+
+        // Real -> Local -> No Mode restores original slot 5
+        host.hotbarSlot = 5;
+        pressAction(engine, host, 4);
+        assertEquals(1, host.hotbarSlot);
+        pressAction(engine, host, 5);
+        assertEquals(PracticeMode.LOCAL, engine.session.mode());
+        assertEquals(1, engine.localSelectedSlot());
+        assertEquals(5, host.hotbarSlot);
+        pressAction(engine, host, 5);
+        assertEquals(PracticeMode.NONE, engine.session.mode());
+        assertEquals(5, host.hotbarSlot);
+
+        // Local -> Real -> No Mode restores original slot 4
+        host.hotbarSlot = 4;
+        pressAction(engine, host, 5);
+        assertEquals(1, engine.localSelectedSlot());
+        pressAction(engine, host, 4);
+        assertEquals(PracticeMode.REAL, engine.session.mode());
+        assertEquals(1, host.hotbarSlot);
+        pressAction(engine, host, 4);
+        assertEquals(PracticeMode.NONE, engine.session.mode());
+        assertEquals(4, host.hotbarSlot);
+
+        // Real Mode + Freecam: exiting Real restores original slot, exiting Freecam preserves it;
+        // and exiting Freecam while staying in Real keeps Red Dye slot
+        host.hotbarSlot = 7;
+        pressAction(engine, host, 4); // Real ON -> slot 1
+        assertEquals(1, host.hotbarSlot);
+        pressAction(engine, host, 7); // Freecam ON
+        assertTrue(engine.session.isReal() && engine.isFreecamActive());
+        pressAction(engine, host, 7); // Freecam OFF while still Real -> stays on slot 1
+        assertEquals(1, host.hotbarSlot);
+        pressAction(engine, host, 7); // Freecam ON again
+        pressAction(engine, host, 4); // Real OFF while in Freecam -> restores slot 7
+        assertEquals(PracticeMode.NONE, engine.session.mode());
+        assertEquals(7, host.hotbarSlot);
+        pressAction(engine, host, 7); // Freecam OFF -> keeps slot 7
+        assertFalse(engine.isFreecamActive());
+        assertEquals(7, host.hotbarSlot);
+    }
+
+    private static void pressAction(CaportEngine engine, FakeHost host, int index) {
+        host.actionsDown = new boolean[8];
+        host.actionsDown[index] = true;
+        engine.endTick(host);
+        host.actionsDown = new boolean[8];
+        engine.endTick(host);
     }
 
     private static final class FakeHost implements CaportEngine.Host, CaportEngine.ConfigView {

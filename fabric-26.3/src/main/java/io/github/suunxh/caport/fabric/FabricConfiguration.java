@@ -6,7 +6,7 @@ import java.nio.file.*;
 
 public final class FabricConfiguration implements CaportEngine.ConfigView {
     public double targetRange, plateRange, coneHalfAngle, hudX, hudY, freecamSpeed = PracticeHudConfig.DEFAULT_FREECAM_SPEED;
-    public int precision, cooldownTicks, emeraldSlot, redDyeSlot, localHudColor, realHudColor;
+    public int precision, cooldownTicks, emeraldSlot, redDyeSlot, slimeballSlot, localHudColor, realHudColor;
     public String commandTemplate;
     public boolean integerOnly, feedback, hudEnabled, localFlightEnabled = true;
     private final Path file;
@@ -21,6 +21,7 @@ public final class FabricConfiguration implements CaportEngine.ConfigView {
     @Override public String commandTemplate() { return commandTemplate; }
     @Override public int emeraldSlot() { return emeraldSlot; }
     @Override public int redDyeSlot() { return redDyeSlot; }
+    @Override public int slimeballSlot() { return slimeballSlot; }
     @Override public boolean corrected() { return false; }
     @Override public boolean localFlightEnabled() { return localFlightEnabled; }
     @Override public void setLocalFlightEnabled(boolean enabled) { localFlightEnabled = enabled; save(); }
@@ -53,6 +54,7 @@ public final class FabricConfiguration implements CaportEngine.ConfigView {
 
         emeraldSlot = (int) num("emeraldSlot", PracticeHudConfig.DEFAULT_EMERALD_SLOT, 1, 9, true);
         redDyeSlot = PracticeHudConfig.resolveDistinctSlot((int) num("redDyeSlot", PracticeHudConfig.DEFAULT_RED_DYE_SLOT, 1, 9, true), emeraldSlot);
+        slimeballSlot = PracticeHudConfig.resolveDistinctSlot((int) num("slimeballSlot", PracticeHudConfig.DEFAULT_SLIMEBALL_SLOT, 1, 9, true), emeraldSlot, redDyeSlot);
         hudEnabled = flag("hudEnabled", true);
         localFlightEnabled = flag("localFlightEnabled", true);
         freecamSpeed = num("freecamSpeed", PracticeHudConfig.DEFAULT_FREECAM_SPEED, 0.25, 5.0, false);
@@ -80,6 +82,7 @@ public final class FabricConfiguration implements CaportEngine.ConfigView {
         cooldownTicks = Math.max(0, Math.min(1200, cooldownTicks));
         emeraldSlot = PracticeHudConfig.clampSlot(emeraldSlot, PracticeHudConfig.DEFAULT_EMERALD_SLOT);
         redDyeSlot = PracticeHudConfig.resolveDistinctSlot(redDyeSlot, emeraldSlot);
+        slimeballSlot = PracticeHudConfig.resolveDistinctSlot(slimeballSlot, emeraldSlot, redDyeSlot);
         hudX = PracticeHudConfig.clampNormalized(hudX, PracticeHudConfig.DEFAULT_HUD_X);
         hudY = PracticeHudConfig.clampNormalized(hudY, PracticeHudConfig.DEFAULT_HUD_Y);
         freecamSpeed = PracticeHudConfig.clampFreecamSpeed(freecamSpeed, PracticeHudConfig.DEFAULT_FREECAM_SPEED);
@@ -91,6 +94,7 @@ public final class FabricConfiguration implements CaportEngine.ConfigView {
             {"directCommandCooldownTicks", Integer.toString(cooldownTicks)}, {"integerCoordinates", Boolean.toString(integerOnly)},
             {"feedbackMessages", Boolean.toString(feedback)}, {"commandTemplate", commandTemplate},
             {"emeraldSlot", Integer.toString(emeraldSlot)}, {"redDyeSlot", Integer.toString(redDyeSlot)},
+            {"slimeballSlot", Integer.toString(slimeballSlot)},
             {"hudEnabled", Boolean.toString(hudEnabled)}, {"localFlightEnabled", Boolean.toString(localFlightEnabled)},
             {"freecamSpeed", Double.toString(freecamSpeed)}, {"hudX", Double.toString(hudX)}, {"hudY", Double.toString(hudY)},
             {"localHudColor", Integer.toString(localHudColor)}, {"realHudColor", Integer.toString(realHudColor)}

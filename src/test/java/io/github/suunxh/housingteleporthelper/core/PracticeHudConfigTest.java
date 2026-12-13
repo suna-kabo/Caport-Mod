@@ -20,6 +20,11 @@ public class PracticeHudConfigTest {
         assertEquals(3, PracticeHudConfig.nextDistinctSlot(1, 2));
         assertEquals(1, PracticeHudConfig.nextDistinctSlot(9, 2));
         assertEquals(2, PracticeHudConfig.nextDistinctSlot(9, 1));
+        assertEquals(3, PracticeHudConfig.resolveDistinctSlot(1, 1, 2));
+        assertEquals(3, PracticeHudConfig.resolveDistinctSlot(2, 1, 2));
+        assertEquals(3, PracticeHudConfig.resolveDistinctSlot(0, 1, 2));
+        assertEquals(4, PracticeHudConfig.nextDistinctSlot(1, 2, 3));
+        assertEquals(3, PracticeHudConfig.nextDistinctSlot(9, 1, 2));
     }
 
     @Test public void hudCoordinatesClampAndRoundTripCleanly() {
@@ -44,6 +49,7 @@ public class PracticeHudConfigTest {
         assertEquals(1.5, PracticeHudConfig.cycleFreecamSpeed(1.0), 0);
         assertEquals(0.5, PracticeHudConfig.cycleFreecamSpeed(3.0), 0);
         assertEquals("Freecam Speed: 1.5x", PracticeHudConfig.settingLabel(8, 1, 2, true, 128, 0x55FFFF, 0xFFAA00, 2, true, 1.5));
+        assertEquals("Slimeball Slot: 3", PracticeHudConfig.settingLabel(9, 1, 2, true, 128, 0x55FFFF, 0xFFAA00, 2, true, 1.0, 3));
         assertEquals("Freecam", PracticeHudConfig.hudLabel(PracticeMode.NONE, true));
         assertEquals("Real Practice · Freecam", PracticeHudConfig.hudLabel(PracticeMode.REAL, true));
         assertEquals("Local Practice", PracticeHudConfig.hudLabel(PracticeMode.LOCAL, true));

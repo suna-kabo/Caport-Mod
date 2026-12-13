@@ -15,21 +15,20 @@ public final class CaportConfigScreen extends GuiScreen {
 
     private String label(int id) {
         return PracticeHudConfig.settingLabel(id, config.emeraldSlot, config.redDyeSlot, config.hudEnabled,
-                config.targetRange, config.localHudColor, config.realHudColor, config.cooldownTicks, config.localFlightEnabled, config.freecamSpeed);
+                config.targetRange, config.localHudColor, config.realHudColor, config.cooldownTicks, config.localFlightEnabled, config.freecamSpeed, config.slimeballSlot);
     }
 
     @Override public void initGui() {
         buttonList.clear();
         int left = width / 2 - 155, right = width / 2 + 5, top = height / 6 + 24;
-        for (int i = 0; i < 8; i++) buttonList.add(new GuiButton(i, (i & 1) == 0 ? left : right, top + (i >> 1) * 26, 150, 20, label(i)));
-        buttonList.add(new GuiButton(8, left, top + 104, 310, 20, label(8)));
-        buttonList.add(new GuiButton(9, width / 2 - 100, top + 130, 200, 20, "Done"));
+        for (int i = 0; i < 10; i++) buttonList.add(new GuiButton(i, (i & 1) == 0 ? left : right, top + (i >> 1) * 26, 150, 20, label(i)));
+        buttonList.add(new GuiButton(10, width / 2 - 100, top + 130, 200, 20, "Done"));
     }
 
     @Override protected void actionPerformed(GuiButton b) {
         switch (b.id) {
-            case 0: config.emeraldSlot = PracticeHudConfig.nextDistinctSlot(config.emeraldSlot, config.redDyeSlot); break;
-            case 1: config.redDyeSlot = PracticeHudConfig.nextDistinctSlot(config.redDyeSlot, config.emeraldSlot); break;
+            case 0: config.emeraldSlot = PracticeHudConfig.nextDistinctSlot(config.emeraldSlot, config.redDyeSlot, config.slimeballSlot); break;
+            case 1: config.redDyeSlot = PracticeHudConfig.nextDistinctSlot(config.redDyeSlot, config.emeraldSlot, config.slimeballSlot); break;
             case 2: config.hudEnabled = !config.hudEnabled; break;
             case 3: config.targetRange = PracticeHudConfig.cycleTargetRange(config.targetRange); break;
             case 4: config.localHudColor = PracticeHudConfig.cycleColor(config.localHudColor); break;
@@ -37,7 +36,8 @@ public final class CaportConfigScreen extends GuiScreen {
             case 6: config.cooldownTicks = PracticeHudConfig.cycleCooldown(config.cooldownTicks); break;
             case 7: config.localFlightEnabled = !config.localFlightEnabled; break;
             case 8: config.freecamSpeed = PracticeHudConfig.cycleFreecamSpeed(config.freecamSpeed); break;
-            case 9: config.save(); mc.displayGuiScreen(parent); return;
+            case 9: config.slimeballSlot = PracticeHudConfig.nextDistinctSlot(config.slimeballSlot, config.emeraldSlot, config.redDyeSlot); break;
+            case 10: config.save(); mc.displayGuiScreen(parent); return;
             default: return;
         }
         b.displayString = label(b.id);

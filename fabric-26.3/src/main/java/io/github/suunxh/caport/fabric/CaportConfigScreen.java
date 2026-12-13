@@ -23,31 +23,31 @@ public final class CaportConfigScreen extends Screen {
 
     private String label(int id) {
         return PracticeHudConfig.settingLabel(id, config.emeraldSlot, config.redDyeSlot, config.hudEnabled,
-                config.targetRange, config.localHudColor, config.realHudColor, config.cooldownTicks, config.localFlightEnabled, config.freecamSpeed);
+                config.targetRange, config.localHudColor, config.realHudColor, config.cooldownTicks, config.localFlightEnabled, config.freecamSpeed, config.slimeballSlot);
     }
 
     private void toggle(int id, Button b) {
         switch (id) {
-            case 0 -> config.emeraldSlot = PracticeHudConfig.nextDistinctSlot(config.emeraldSlot, config.redDyeSlot);
-            case 1 -> config.redDyeSlot = PracticeHudConfig.nextDistinctSlot(config.redDyeSlot, config.emeraldSlot);
+            case 0 -> config.emeraldSlot = PracticeHudConfig.nextDistinctSlot(config.emeraldSlot, config.redDyeSlot, config.slimeballSlot);
+            case 1 -> config.redDyeSlot = PracticeHudConfig.nextDistinctSlot(config.redDyeSlot, config.emeraldSlot, config.slimeballSlot);
             case 2 -> config.hudEnabled = !config.hudEnabled;
             case 3 -> config.targetRange = PracticeHudConfig.cycleTargetRange(config.targetRange);
             case 4 -> config.localHudColor = PracticeHudConfig.cycleColor(config.localHudColor);
             case 5 -> config.realHudColor = PracticeHudConfig.cycleColor(config.realHudColor);
             case 6 -> config.cooldownTicks = PracticeHudConfig.cycleCooldown(config.cooldownTicks);
             case 7 -> config.localFlightEnabled = !config.localFlightEnabled;
-            default -> config.freecamSpeed = PracticeHudConfig.cycleFreecamSpeed(config.freecamSpeed);
+            case 8 -> config.freecamSpeed = PracticeHudConfig.cycleFreecamSpeed(config.freecamSpeed);
+            default -> config.slimeballSlot = PracticeHudConfig.nextDistinctSlot(config.slimeballSlot, config.emeraldSlot, config.redDyeSlot);
         }
         b.setMessage(Component.literal(label(id)));
     }
 
     @Override protected void init() {
         int left = width / 2 - 155, right = width / 2 + 5, top = height / 6 + 24;
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 10; i++) {
             final int id = i;
             addRenderableWidget(Button.builder(Component.literal(label(i)), b -> toggle(id, b)).bounds((i & 1) == 0 ? left : right, top + (i >> 1) * 26, 150, 20).build());
         }
-        addRenderableWidget(Button.builder(Component.literal(label(8)), b -> toggle(8, b)).bounds(left, top + 104, 310, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(width / 2 - 100, top + 130, 200, 20).build());
     }
 

@@ -103,6 +103,7 @@ public class ModConfigurationTest {
         ModConfiguration config = new ModConfiguration(); config.load(file);
         assertEquals(1, config.emeraldSlot);
         assertEquals(2, config.redDyeSlot);
+        assertEquals(3, config.slimeballSlot);
         assertTrue(config.hudEnabled);
         assertTrue(config.localFlightEnabled);
         assertEquals(1.0, config.freecamSpeed, 1e-6);
@@ -113,6 +114,7 @@ public class ModConfigurationTest {
 
         config.emeraldSlot = 4;
         config.redDyeSlot = 4;
+        config.slimeballSlot = 4;
         config.hudEnabled = false;
         config.localFlightEnabled = false;
         config.freecamSpeed = 2.0;
@@ -125,6 +127,7 @@ public class ModConfigurationTest {
         ModConfiguration loaded = new ModConfiguration(); loaded.load(file);
         assertEquals(4, loaded.emeraldSlot);
         assertEquals(5, loaded.redDyeSlot);
+        assertEquals(6, loaded.slimeballSlot);
         assertFalse(loaded.hudEnabled);
         assertFalse(loaded.localFlightEnabled);
         assertEquals(2.0, loaded.freecamSpeed, 1e-6);

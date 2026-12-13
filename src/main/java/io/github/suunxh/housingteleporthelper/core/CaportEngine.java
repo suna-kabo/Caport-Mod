@@ -8,6 +8,7 @@ public final class CaportEngine {
         double targetRange(); double plateRange(); double coneHalfAngle();
         int precision(); int cooldownTicks(); boolean integerOnly();
         String commandTemplate(); int emeraldSlot(); int redDyeSlot(); boolean corrected();
+        default int slimeballSlot() { return PracticeHudConfig.DEFAULT_SLIMEBALL_SLOT; }
         boolean localFlightEnabled(); void setLocalFlightEnabled(boolean enabled);
         default double freecamSpeed() { return PracticeHudConfig.DEFAULT_FREECAM_SPEED; }
     }
@@ -49,8 +50,8 @@ public final class CaportEngine {
     private String searchActionLabel;
     private float searchWidth, searchHeight;
     private long ticks, searchStarted;
-    private boolean launchIntroShown, configWarningShown, pendingOpenConfig, freecam;
-    private int localSelectedSlot, savedRealHotbarSlot;
+    private boolean launchIntroShown, configWarningShown, pendingOpenConfig, freecam, hasSavedPreRealSlot;
+    private int localSelectedSlot, savedRealHotbarSlot, savedPreRealHotbarSlot;
 
     public void requestOpenConfig() { pendingOpenConfig = true; }
     public int localSelectedSlot() { return localSelectedSlot; }
@@ -64,7 +65,7 @@ public final class CaportEngine {
     public boolean isHoldingVirtualTool(Host host) {
         if (host.playerKey() == null || session.mode() == PracticeMode.NONE) return false;
         int slot = session.isLocal() ? localSelectedSlot : host.realHotbarSlot();
-        return session.actionForHotbarSlot(slot, host.config().emeraldSlot(), host.config().redDyeSlot()) != PracticeSession.VirtualAction.NONE;
+        return session.actionForHotbarSlot(slot, host.config().emeraldSlot(), host.config().redDyeSlot(), host.config().slimeballSlot()) != PracticeSession.VirtualAction.NONE;
     }
 
     public boolean handleMouseWheel(int dwheel) {
@@ -86,7 +87,7 @@ public final class CaportEngine {
         if (host.playerKey() == null || host.worldKey() == null || host.hasScreen() || !host.isInGameFocus()) return false;
         ConfigView cfg = host.config();
         if (session.isLocal()) {
-            PracticeSession.VirtualAction act = session.actionForHotbarSlot(localSelectedSlot, cfg.emeraldSlot(), cfg.redDyeSlot());
+            PracticeSession.VirtualAction act = session.actionForHotbarSlot(localSelectedSlot, cfg.emeraldSlot(), cfg.redDyeSlot(), cfg.slimeballSlot());
             if (act == PracticeSession.VirtualAction.SAVE_CHECKPOINT) {
                 session.saveActiveCheckpoint(localSim.currentCheckpoint());
                 host.message(PracticeMode.LOCAL, "Checkpoint saved.", true); host.playSound(Sound.SAVE);
@@ -94,6 +95,9 @@ public final class CaportEngine {
                 localSim.resetTo(session.activeCheckpoint(), host.createWorldView());
                 host.syncLocalCamera(false);
                 host.message(PracticeMode.LOCAL, "Teleported to checkpoint.", false); host.playSound(Sound.LOCAL_TP);
+            } else if (act == PracticeSession.VirtualAction.EXIT_PRACTICE) {
+                cancelSearch();
+                exitLocal(host, "disabled.", true);
             }
             return true;
         }
@@ -128,6 +132,7 @@ public final class CaportEngine {
         Object world = host.worldKey(), player = host.playerKey();
         if (world != previousWorld) {
             exitLocal(host, null, false); exitFreecam(host, null, false); cancelSearch(); delivery.reset(); plateIndex.clear(); session.resetSession();
+            hasSavedPreRealSlot = false;
             host.onWorldChanged(world); previousWorld = world;
         }
         if (session.isLocal()) {
@@ -163,6 +168,14 @@ public final class CaportEngine {
             cancelSearch();
             if (session.isLocal()) exitLocal(host, null, false);
             PracticeMode next = session.toggleReal(host.realPose());
+            if (next == PracticeMode.REAL) {
+                savedPreRealHotbarSlot = host.realHotbarSlot();
+                hasSavedPreRealSlot = true;
+                host.setRealHotbarSlot(cfg.redDyeSlot() - 1);
+            } else {
+                if (hasSavedPreRealSlot && host.playerKey() != null) host.setRealHotbarSlot(savedPreRealHotbarSlot);
+                hasSavedPreRealSlot = false;
+            }
             host.messageModeToggle(PracticeMode.REAL, next == PracticeMode.REAL
                     ? "enabled. Right-click Emerald (slot " + cfg.emeraldSlot() + ") to save, Red Dye (slot " + cfg.redDyeSlot() + ") to return."
                     : "disabled.");
@@ -245,18 +258,25 @@ public final class CaportEngine {
     }
 
     private void enterLocal(Host host) {
+        if (session.isReal()) {
+            if (hasSavedPreRealSlot && host.playerKey() != null) host.setRealHotbarSlot(savedPreRealHotbarSlot);
+            hasSavedPreRealSlot = false;
+        }
         Checkpoint entry = host.realPose();
         session.toggleLocal(entry); localSim.resetTo(entry, host.createWorldView());
-        localSelectedSlot = host.config().emeraldSlot() - 1; savedRealHotbarSlot = host.realHotbarSlot();
+        localSelectedSlot = host.config().redDyeSlot() - 1; savedRealHotbarSlot = host.realHotbarSlot();
         host.onEnterLocal();
         host.messageModeToggle(PracticeMode.LOCAL, "enabled. Right-click Emerald (slot " + host.config().emeraldSlot()
-                + ") to save, Red Dye (slot " + host.config().redDyeSlot() + ") to reset.");
+                + ") to save, Red Dye (slot " + host.config().redDyeSlot() + ") to reset, Slimeball (slot "
+                + host.config().slimeballSlot() + ") to exit.");
         host.playSound(Sound.MODE_ON);
     }
 
     public void exitLocal(Host host, String reasonTail, boolean withSound) {
         if (!session.isLocal()) return;
-        session.exit(); host.onExitLocal();
+        session.exit();
+        if (host.playerKey() != null) host.setRealHotbarSlot(savedRealHotbarSlot);
+        host.onExitLocal();
         if (reasonTail != null) host.messageModeToggle(PracticeMode.LOCAL, reasonTail);
         if (withSound && host.playerKey() != null) host.playSound(Sound.MODE_OFF);
     }

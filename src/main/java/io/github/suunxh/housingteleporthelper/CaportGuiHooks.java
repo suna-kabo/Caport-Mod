@@ -16,7 +16,7 @@ public final class CaportGuiHooks {
     public static final int HUD_HEIGHT = 16;
     private final ModConfiguration config;
     private final KeybindHandler handler;
-    private final ItemStack virtualEmerald = new ItemStack(Items.emerald), virtualRedDye = new ItemStack(Items.dye, 1, 1);
+    private final ItemStack virtualEmerald = new ItemStack(Items.emerald), virtualRedDye = new ItemStack(Items.dye, 1, 1), virtualSlimeball = new ItemStack(Items.slime_ball);
 
     public CaportGuiHooks(ModConfiguration config, KeybindHandler handler) { this.config = config; this.handler = handler; }
 
@@ -66,6 +66,7 @@ public final class CaportGuiHooks {
         drawVirtualHotbarItem(mc, baseX + 3 + (config.emeraldSlot - 1) * 20, y, virtualEmerald, 0xFF55FF55);
         drawVirtualHotbarItem(mc, baseX + 3 + (config.redDyeSlot - 1) * 20, y, virtualRedDye, 0xFFFF5555);
         if (mode == PracticeMode.LOCAL) {
+            drawVirtualHotbarItem(mc, baseX + 3 + (config.slimeballSlot - 1) * 20, y, virtualSlimeball, 0xFF88FF55);
             int sx = baseX + 2 + handler.localSelectedSlot() * 20, color = 0xFF000000 | (config.localHudColor & 0xFFFFFF);
             Gui.drawRect(sx, y - 2, sx + 18, y - 1, color);
             Gui.drawRect(sx, y + 17, sx + 18, y + 18, color);

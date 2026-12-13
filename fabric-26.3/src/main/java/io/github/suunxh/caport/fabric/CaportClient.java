@@ -34,9 +34,9 @@ public final class CaportClient implements ClientModInitializer, CaportEngine.Ho
     private final CaportEngine engine = new CaportEngine();
     private FabricConfiguration config;
     private KeyMapping[] keys;
-    private ItemStack virtualEmerald, virtualRedDye;
+    private ItemStack virtualEmerald, virtualRedDye, virtualSlimeball;
     private boolean pendingServerTeleportExit;
-    private int savedSlot, smokeTicks;
+    private int smokeTicks;
     private Class<?> smokeScreen;
 
     @Override public void onInitializeClient() {
@@ -77,16 +77,17 @@ public final class CaportClient implements ClientModInitializer, CaportEngine.Ho
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("caport", "practice_hotbar"), (g, dt) -> {
             PracticeMode m = engine.session.mode();
             if (m == PracticeMode.NONE || mc().player == null) return;
-            if (virtualEmerald == null) { virtualEmerald = new ItemStack(Items.EMERALD); virtualRedDye = new ItemStack(Items.DYE.red()); }
+            if (virtualEmerald == null) { virtualEmerald = new ItemStack(Items.EMERALD); virtualRedDye = new ItemStack(Items.DYE.red()); virtualSlimeball = new ItemStack(Items.SLIME_BALL); }
             int bx = g.guiWidth() / 2 - 91, y = g.guiHeight() - 19;
             drawHotbarItem(g, bx + 3 + (config.emeraldSlot - 1) * 20, y, virtualEmerald, 0xFF55FF55);
             drawHotbarItem(g, bx + 3 + (config.redDyeSlot - 1) * 20, y, virtualRedDye, 0xFFFF5555);
             if (m == PracticeMode.LOCAL) {
+                drawHotbarItem(g, bx + 3 + (config.slimeballSlot - 1) * 20, y, virtualSlimeball, 0xFF88FF55);
                 int sx = bx + 2 + engine.localSelectedSlot() * 20, c = 0xFF000000 | (config.localHudColor & 0xFFFFFF);
                 g.fill(sx, y - 2, sx + 18, y - 1, c); g.fill(sx, y + 17, sx + 18, y + 18, c);
             }
         });
-        org.slf4j.LoggerFactory.getLogger("caport").info("caport 2.1.0 Fabric 26.3 initialized");
+        org.slf4j.LoggerFactory.getLogger("caport").info("caport 2.1.1 Fabric 26.3 initialized");
     }
 
     private static KeyMapping reg(String id, int key, KeyMapping.Category cat) { return KeyMappingHelper.registerKeyMapping(new KeyMapping(id, InputConstants.Type.KEYBOARD, key, cat)); }
@@ -147,8 +148,8 @@ public final class CaportClient implements ClientModInitializer, CaportEngine.Ho
         for (KeyMapping kb : new KeyMapping[] { o.keyAttack, o.keyUse, o.keyPickItem }) kb.setDown(false);
     }
 
-    @Override public void onEnterLocal() { savedSlot = realHotbarSlot(); pendingServerTeleportExit = false; clearLocalActionKeys(); }
-    @Override public void onExitLocal() { pendingServerTeleportExit = false; if (mc().player != null) setRealHotbarSlot(savedSlot); clearLocalActionKeys(); }
+    @Override public void onEnterLocal() { pendingServerTeleportExit = false; clearLocalActionKeys(); }
+    @Override public void onExitLocal() { pendingServerTeleportExit = false; clearLocalActionKeys(); }
     @Override public void syncLocalCamera(boolean positionOnly) { }
     @Override public void openConfigScreen() { mc().gui.setScreen(new CaportConfigScreen(null, config)); }
     @Override public void sendCommand(String cmd) { if (mc().getConnection() != null) mc().getConnection().sendCommand(cmd.substring(1)); }

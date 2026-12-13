@@ -37,7 +37,6 @@ public final class KeybindHandler implements CaportEngine.Host {
     private PlateTracker cacheTracker;
     private LocalPracticeCameraEntity cameraEntity;
     private MovementInput savedMovementInput;
-    private int savedRealHotbarSlot;
     private Vec3d lastRealPos;
     private boolean renderLockActive;
     private float savedRealYaw, savedRealPitch, savedRealPrevYaw, savedRealPrevPitch;
@@ -158,7 +157,7 @@ public final class KeybindHandler implements CaportEngine.Host {
         onExitLocal();
     }
     @Override public void onEnterLocal() {
-        savedRealHotbarSlot = mc.thePlayer.inventory.currentItem; lastRealPos = realPos(); savedMovementInput = mc.thePlayer.movementInput;
+        lastRealPos = realPos(); savedMovementInput = mc.thePlayer.movementInput;
         mc.thePlayer.movementInput = new MovementInput() { @Override public void updatePlayerMoveState() { moveStrafe = moveForward = 0.0F; jump = sneak = false; } };
         cameraEntity = new LocalPracticeCameraEntity(mc.theWorld); cameraEntity.syncAllFrom(engine.localSim);
         mc.setRenderViewEntity(cameraEntity);
@@ -168,7 +167,6 @@ public final class KeybindHandler implements CaportEngine.Host {
         if (cameraEntity == null && savedMovementInput == null) return;
         if (mc.thePlayer != null) {
             if (savedMovementInput != null) mc.thePlayer.movementInput = savedMovementInput;
-            mc.thePlayer.inventory.currentItem = savedRealHotbarSlot;
             if (mc.getRenderViewEntity() == cameraEntity) mc.setRenderViewEntity(mc.thePlayer);
         }
         savedMovementInput = null; cameraEntity = null; lastRealPos = null; renderLockActive = false;
